@@ -85,6 +85,12 @@ final class ICloudSharedZoneTransport: NSObject, SyncTransport {
     /// (matches the partsAsset / configAsset logic at 750KB).
     private static let assetInlineThreshold = 750_000
 
+    /// 自签 / 无 iCloud 账号时 `ubiquityIdentityToken` 为 nil，CloudKit 容器
+    /// 也取不到记录区。用于决定是否注册本 transport（见 SyncV2Bootstrap）。
+    static var isEntitled: Bool {
+        FileManager.default.ubiquityIdentityToken != nil
+    }
+
     // MARK: - State
 
     private let container: CKContainer

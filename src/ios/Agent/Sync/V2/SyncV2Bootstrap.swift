@@ -203,8 +203,17 @@ enum SyncV2Bootstrap {
         logger.info("[SyncCore] v2 startup STEP=hydratorsRegistered")
 
         // 3. Wire transports (cheap — no network yet).
-        let transport = ICloudSharedZoneTransport()
-        SyncCore.shared.register(transport)
+        //    自签包没有 iCloud entitlement（CloudKit 容器 / ubiquity 容器都取不到），
+        //    所以默认后端换成联通云盘（沃盘）。开发机仍可用
+        //    `defaults write ... sync.backend -string icloud` 切回 CloudKit。
+        let backend = UserDefaults.standard.string(forKey: "sync.backend") ?? "wopan"
+        if backend == "icloud", ICloudSharedZoneTransport.isEntitled {
+            SyncCore.shared.register(ICloudSharedZoneTransport())
+            logger.info("[SyncCore] v2 startup transport=iCloud")
+        } else {
+            SyncCore.shared.register(WopanTransport.shared)
+            logger.info("[SyncCore] v2 startup transport=Wopan(联通云盘)")
+        }
         // LAN skeleton stays unregistered (LANTransport.isImplemented = false).
         logger.info("[SyncCore] v2 startup STEP=transportRegistered")
 

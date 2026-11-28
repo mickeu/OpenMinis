@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// V2 iCloud Sync settings page. Replaces the v1 CloudSyncSettingsView
+/// V2 云同步设置页（后端：联通云盘 / 沃盘）。 Replaces the v1 CloudSyncSettingsView
 /// when v2 is enabled. Drives:
 /// - Master enable/disable
 /// - This device's friendly name
@@ -38,7 +38,7 @@ struct CloudSyncSettingsV2View: View {
                         v2Enabled = newValue
                     }
                 )) {
-                    Text("Enable iCloud Sync")
+                    Text("启用联通云盘同步")
                 }
                 if !statusText.isEmpty {
                     NavigationLink {
@@ -55,6 +55,8 @@ struct CloudSyncSettingsV2View: View {
             }
 
             if v2Enabled {
+                WopanAccountSection()
+
                 Section {
                     Button {
                         deviceNameDraft = deviceName
@@ -71,7 +73,7 @@ struct CloudSyncSettingsV2View: View {
                 } header: {
                     Text("Upload (This Device)")
                 } footer: {
-                    Text("This device name is broadcast to your other devices in the iCloud Sync zone.")
+                    Text("这台设备的名称会作为来源标记写入云盘的 minis-sync/ 目录。")
                         .font(.caption)
                 }
 
@@ -118,13 +120,13 @@ struct CloudSyncSettingsV2View: View {
                         }
                     }
                 } footer: {
-                    Text("Choose which data this device pushes to iCloud. API keys and secrets are synced securely via iCloud Keychain.")
+                    Text("选择这台设备推送到联通云盘的数据。API Key 与密钥只留在本机 Keychain，不上传。")
                         .font(.caption)
                 }
 
                 Section {
                     if remoteDevices.isEmpty {
-                        Text("No other devices found yet. Devices appear here once they enable iCloud Sync.")
+                        Text("还没有发现其他设备。对方登录同一个联通云盘账号并开启同步后会出现。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .padding(.vertical, 4)
@@ -148,12 +150,12 @@ struct CloudSyncSettingsV2View: View {
                 } header: {
                     Text("Other Devices")
                 } footer: {
-                    Text("Devices that are signed in to the same iCloud account and have sync enabled. Last seen reflects the most recent push from that device.")
+                    Text("登录同一个联通云盘账号并开启同步的设备。最后在线时间取自该设备最近一次推送。")
                         .font(.caption)
                 }
             }
         }
-        .navigationTitle("iCloud Sync")
+        .navigationTitle("联通云盘同步")
 #if !os(macOS)
         .navigationBarTitleDisplayMode(.inline)
 #endif
