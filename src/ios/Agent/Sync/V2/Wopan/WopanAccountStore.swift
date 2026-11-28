@@ -81,8 +81,8 @@ enum WopanCredentials {
 }
 
 /// 设置页用的账号状态（登录 / 退出 / 短信码流程）。
-@MainActor
-final class WopanAccountStore: ObservableObject {
+/// 不标 @MainActor：同步层在后台读写凭据，UI 侧状态更新统一跳主线程。
+final class WopanAccountStore: ObservableObject, @unchecked Sendable {
     static let shared = WopanAccountStore()
 
     @Published private(set) var phone: String
@@ -91,8 +91,8 @@ final class WopanAccountStore: ObservableObject {
     @Published var lastError: String?
 
     private init() {
-        self.phone = WopanCredentials.phone
-        self.isSignedIn = WopanCredentials.hasToken
+        phone = WopanCredentials.phone
+        isSignedIn = WopanCredentials.hasToken
     }
 
     /// 第一步：手机号 + 密码。true = 需要短信验证码。
@@ -103,18 +103,20 @@ final class WopanAccountStore: ObservableObject {
     /// 第二步：短信码换 token。
     @discardableResult
     func signIn(phone: String, password: String, smsCode: String) async throws -> WopanToken {
-        busy = true
-        defer { busy = false }
+        await setBusy(true)
+        defer { Task { await self.setBusy(false) } }
         do {
             let token = try await WopanCredentials.client().login(
                 phone: phone, password: password, messageCode: smsCode)
             WopanCredentials.store(access: token.accessToken, refresh: token.refreshToken, phone: phone)
-            self.phone = phone
-            self.isSignedIn = true
-            self.lastError = nil
+            await MainActor.run {
+                self.phone = phone
+                self.isSignedIn = true
+                self.lastError = nil
+            }
             return token
         } catch {
-            lastError = error.localizedDescription
+            await MainActor.run { self.lastError = error.localizedDescription }
             throw error
         }
     }
@@ -126,7 +128,14 @@ final class WopanAccountStore: ObservableObject {
 
     func signOut() {
         WopanCredentials.clear()
-        phone = ""
-        isSignedIn = false
+        Task { @MainActor in
+            self.phone = ""
+            self.isSignedIn = false
+        }
+    }
+
+    @MainActor
+    private func setBusy(_ value: Bool) {
+        busy = value
     }
 }
