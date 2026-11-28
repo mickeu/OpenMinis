@@ -28,7 +28,7 @@ public enum WopanConstant {
     public static let defaultUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36"
 
     /// AES-CBC 固定 iv（16 字节）
-    static let iv = Data("wNSOYIB1k1DjY5lA".utf8)
+    public static let iv = Data("wNSOYIB1k1DjY5lA".utf8)
 
     /// 空间类型
     public static let spacePersonal = "0"

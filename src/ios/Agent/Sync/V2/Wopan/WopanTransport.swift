@@ -284,9 +284,10 @@ final class WopanTransport: SyncTransport, @unchecked Sendable {
 
     private func saveSeen(_ map: [String: Int]) {
         // 只保留最近 5000 条，避免无限增长。
-        let trimmed = map.count > 5000
-            ? Dictionary(uniqueKeysWithValues: map.sorted { $0.value > $1.value }.prefix(5000))
-            : map
+        var trimmed = map
+        if map.count > 5000 {
+            trimmed = Dictionary(map.sorted { $0.value > $1.value }.prefix(5000)) { first, _ in first }
+        }
         UserDefaults.standard.set(trimmed, forKey: seenKey)
     }
 
