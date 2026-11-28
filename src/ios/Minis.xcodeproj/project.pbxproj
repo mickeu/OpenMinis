@@ -548,6 +548,10 @@
 		E5W000007 /* SyncCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W000017 /* SyncCore.swift */; };
 		E5W000008 /* SyncCoreHydrators.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W000018 /* SyncCoreHydrators.swift */; };
 		E5W000009 /* ICloudSharedZoneTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W000019 /* ICloudSharedZoneTransport.swift */; };
+		WOPAN000C1 /* WopanClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = WOPAN000F1 /* WopanClient.swift */; };
+		WOPAN000C2 /* WopanAccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = WOPAN000F2 /* WopanAccountStore.swift */; };
+		WOPAN000C3 /* WopanTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = WOPAN000F3 /* WopanTransport.swift */; };
+		WOPAN000C4 /* WopanAccountSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = WOPAN000F4 /* WopanAccountSection.swift */; };
 		E5W00000A /* MigrationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W00001A /* MigrationEngine.swift */; };
 		E5W00000B /* TombstoneManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W00001B /* TombstoneManager.swift */; };
 		E5W00000C /* SyncV2Bootstrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W00001C /* SyncV2Bootstrap.swift */; };
@@ -1369,6 +1373,10 @@
 		E5W000017 /* SyncCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncCore.swift; sourceTree = "<group>"; };
 		E5W000018 /* SyncCoreHydrators.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncCoreHydrators.swift; sourceTree = "<group>"; };
 		E5W000019 /* ICloudSharedZoneTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudSharedZoneTransport.swift; sourceTree = "<group>"; };
+		WOPAN000F1 /* WopanClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wopan/WopanClient.swift; sourceTree = "<group>"; };
+		WOPAN000F2 /* WopanAccountStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wopan/WopanAccountStore.swift; sourceTree = "<group>"; };
+		WOPAN000F3 /* WopanTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wopan/WopanTransport.swift; sourceTree = "<group>"; };
+		WOPAN000F4 /* WopanAccountSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WopanAccountSection.swift; sourceTree = "<group>"; };
 		E5W00001A /* MigrationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MigrationEngine.swift; sourceTree = "<group>"; };
 		E5W00001B /* TombstoneManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TombstoneManager.swift; sourceTree = "<group>"; };
 		E5W00001C /* SyncV2Bootstrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncV2Bootstrap.swift; sourceTree = "<group>"; };
@@ -2303,6 +2311,7 @@
 			children = (
 				EAB000050 /* SyncMigrationDetailView.swift */,
 				EAB000080 /* CloudSyncSettingsV2View.swift */,
+				WOPAN000F4 /* WopanAccountSection.swift */,
 			);
 			path = Sync;
 			sourceTree = "<group>";
@@ -2523,6 +2532,9 @@
 				EAB000070 /* UploadPolicy.swift */,
 				E5W00001D /* ChatStoreSyncHydrators.swift */,
 				E5W00003B /* SessionFileChangeTracker.swift */,
+				WOPAN000F1 /* WopanClient.swift */,
+				WOPAN000F2 /* WopanAccountStore.swift */,
+				WOPAN000F3 /* WopanTransport.swift */,
 			);
 			path = V2;
 			sourceTree = "<group>";
@@ -3598,6 +3610,10 @@
 				E5W00000C /* SyncV2Bootstrap.swift in Sources */,
 				E5W00000D /* ChatStoreSyncHydrators.swift in Sources */,
 				E5W00003A /* SessionFileChangeTracker.swift in Sources */,
+				WOPAN000C1 /* WopanClient.swift in Sources */,
+				WOPAN000C2 /* WopanAccountStore.swift in Sources */,
+				WOPAN000C3 /* WopanTransport.swift in Sources */,
+				WOPAN000C4 /* WopanAccountSection.swift in Sources */,
 				E8A000001 /* OffloadPermissionManager.swift in Sources */,
 				E8A000002 /* OffloadPermissionDialog.swift in Sources */,
 				E8A000003 /* OffloadPermissionSettingsView.swift in Sources */,
