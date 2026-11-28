@@ -54,6 +54,8 @@ jobs:
         run: ./deps/prepare_alpine_rootfs.sh
 
       - name: Build rclone xcframework
+        env:
+          GOEXPERIMENT: jsonv2
         run: ./deps/build_rclone_ios.sh
 
       - name: Build app (unsigned)
