@@ -286,7 +286,8 @@ final class WopanTransport: SyncTransport, @unchecked Sendable {
         // 只保留最近 5000 条，避免无限增长。
         var trimmed = map
         if map.count > 5000 {
-            trimmed = Dictionary(map.sorted { $0.value > $1.value }.prefix(5000)) { first, _ in first }
+            let pairs = map.sorted { $0.value > $1.value }.prefix(5000).map { ($0.key, $0.value) }
+            trimmed = Dictionary(pairs, uniquingKeysWith: { first, _ in first })
         }
         UserDefaults.standard.set(trimmed, forKey: seenKey)
     }
