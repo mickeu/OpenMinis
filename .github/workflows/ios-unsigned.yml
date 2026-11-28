@@ -28,9 +28,10 @@ jobs:
 
       - name: Install build tools
         run: |
-          brew install ninja llvm libarchive pkg-config
-          python3 -m pip install --user meson
-          echo "$HOME/Library/Python/$(python3 -c 'import sys;print("%d.%d"%sys.version_info[:2])')/bin" >> "$GITHUB_PATH"
+          brew install ninja llvm libarchive pkg-config meson
+          brew list go >/dev/null 2>&1 || brew install go
+          go version
+          meson --version
 
       - name: Metal toolchain
         run: xcodebuild -downloadComponent MetalToolchain || true
