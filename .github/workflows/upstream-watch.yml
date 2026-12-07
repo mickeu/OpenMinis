@@ -2,7 +2,8 @@ name: upstream version watch
 
 # 上游 OpenMinis/OpenMinis 目前最高只开源到 1.15（2026-10-25/26 的提交）。
 # 作者发版用的 1.16/1.17 只在本地构建，没推源码。
-# 这个任务每天查一次上游 MARKETING_VERSION，一旦越过我们这份，就开 issue 提醒同步 + 重建。
+# 这个任务每天查一次上游 MARKETING_VERSION，一旦越过本地版本就建一个 issue 提醒同步 + 重建。
+# 注意：本仓库 has_issues=false，建 issue 会 410；所以默认走 commit 注释 / 失败退出两条退路。
 
 on:
   schedule:
@@ -17,49 +18,64 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: src/ios/Minis.xcodeproj/project.pbxproj
+          sparse-checkout-cone-mode: false
+
       - name: Read upstream version
         id: v
         run: |
-          set -e
+          set -euo pipefail
+          # 版本号按数值段排序，避免 1.15 被 1.0 甩到后面
+          pick() { tr -d '\r' | grep -oE 'MARKETING_VERSION = [0-9][0-9.]*' | awk '{print $3}' | sort -V -u | tail -1; }
           URL=https://raw.githubusercontent.com/OpenMinis/OpenMinis/main/src/ios/Minis.xcodeproj/project.pbxproj
-          UP=$(curl -sfL "$URL" | grep -o 'MARKETING_VERSION = [0-9.]*' | sort -u | tail -1 | awk '{print $3}')
-          LOCAL=$(grep -o 'MARKETING_VERSION = [0-9.]*' src/ios/Minis.xcodeproj/project.pbxproj | sort -u | tail -1 | awk '{print $3}')
-          echo "upstream=$UP local=$LOCAL"
+          UP=$(curl -sfL "$URL" | pick || true)
+          LOCAL=$(pick < src/ios/Minis.xcodeproj/project.pbxproj || true)
+          echo "upstream=${UP:-?} local=${LOCAL:-?}"
+          [ -n "$UP" ] || { echo "::error::读不到上游 MARKETING_VERSION"; exit 1; }
+          [ -n "$LOCAL" ] || { echo "::error::读不到本地 MARKETING_VERSION"; exit 1; }
           echo "up=$UP" >> "$GITHUB_OUTPUT"
           echo "local=$LOCAL" >> "$GITHUB_OUTPUT"
+          # 上游高于本地 → moved=true
+          if [ "$(printf '%s\n%s\n' "$UP" "$LOCAL" | sort -V | tail -1)" = "$UP" ] && [ "$UP" != "$LOCAL" ]; then
+            echo "moved=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "moved=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Open issue when upstream moved past local
-        if: steps.v.outputs.up != steps.v.outputs.local
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const up = '${{ steps.v.outputs.up }}';
-            const local = '${{ steps.v.outputs.local }}';
-            const title = `上游源码已到 ${up}（本地 ${local}）：需要 rebase 后重建`;
-            const { data: existing } = await github.rest.issues.listForRepo({
-              owner: context.repo.owner, repo: context.repo.repo,
-              state: 'open', per_page: 50
-            });
-            if (existing.some(i => i.title === title)) {
-              core.info('issue 已存在，跳过');
-              return;
-            }
-            await github.rest.issues.create({
-              owner: context.repo.owner, repo: context.repo.repo,
-              title,
-              body: [
-                `上游 \`OpenMinis/OpenMinis\` 的 \`MARKETING_VERSION\` 现在是 **${up}**，本仓库是 **${local}**。`,
-                '',
-                '同步步骤（本地仓库，改动集中在几个文件，冲突很少）：',
-                '',
-                '```sh',
-                'git remote add upstream https://github.com/OpenMinis/OpenMinis.git  # 若未加过',
-                'git fetch upstream --tags',
-                'git rebase upstream/main',
-                '# 冲突大概率只在 project.pbxproj（新文件登记）和 Info.plist，按本仓库既有条目补回',
-                'git push --force-with-lease origin main',
-                '```',
-                '',
-                '推送后 ios-unsigned 工作流自动出 unsigned IPA，再用 `resign_multi.py` 签名安装。'
-              ].join('\n')
-            });
+      - name: Report when upstream moved past local
+        if: steps.v.outputs.moved == 'true'
+        env:
+          UP: ${{ steps.v.outputs.up }}
+          LOCAL: ${{ steps.v.outputs.local }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TITLE="上游源码已到 ${UP}（本地 ${LOCAL}）：需要 rebase 后重建"
+          BODY="上游 \`OpenMinis/OpenMinis\` 的 \`MARKETING_VERSION\` 现在是 **${UP}**，本仓库是 **${LOCAL}**。
+
+          \`\`\`sh
+          git remote add upstream https://github.com/OpenMinis/OpenMinis.git  # 若未加过
+          git fetch upstream --tags
+          git rebase upstream/main
+          git push --force-with-lease origin main
+          \`\`\`"
+          # issues 关了就别再撞 410，直接把结论写进 step summary 并标红
+          if curl -sf -H "Authorization: Bearer $TOKEN" \
+               "https://api.github.com/repos/${GITHUB_REPOSITORY}" \
+               | grep -q '"has_issues":true'; then
+            curl -sS -X POST -H "Authorization: Bearer $TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/issues" \
+              -d "$(printf '{"title":"%s","body":"%s"}' "$TITLE" "$(printf '%s' "$BODY" | sed ':a;N;$!ba;s/\n/\\n/g;s/"/\\"/g')")" \
+              -o /dev/null -w 'issue create -> %{http_code}\n'
+          else
+            {
+              echo "### ⚠️ upstream moved"
+              echo ""
+              echo "$BODY"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::$TITLE"
+            exit 1
+          fi
