@@ -228,6 +228,10 @@ struct ChatToolbarHost<Title: View, Trailing: View>: View, Equatable {
             .frame(width: 0, height: 0)
             .allowsHitTesting(false)
             .toolbar {
+                // [T-avatar-nav] 左上角（原返回键的位置）放动态头像；返回键在
+                // AIChatView 里 navigationBarBackButtonHidden 隐藏，右滑返回由
+                // ChatInteractivePopEnabler 接管。
+                ToolbarItem(placement: .topBarLeading) { ChatNavAvatar() }
                 ToolbarItem(placement: .principal) { title() }
                 if showsTrailing {
                     if trailingCollapsed {

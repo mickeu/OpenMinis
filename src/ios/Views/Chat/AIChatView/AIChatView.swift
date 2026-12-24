@@ -1022,6 +1022,10 @@ struct AIChatView: View {
         // again - the trap HelperSheet's transcript page pins the same way
         // (T-agent-transcript-navbar-lost). A pushed chat shows it anyway.
         .toolbar(.visible, for: .navigationBar)
+        // [T-avatar-nav] 系统返回键让位给 ChatNavAvatar（ToolbarItem .topBarLeading）；
+        // 隐藏后 interactivePopGesture 会失效，交给 ChatInteractivePopEnabler 重新挂上。
+        .navigationBarBackButtonHidden(true)
+        .background(ChatInteractivePopEnabler())
         // [T-ios-navbar-toolbar-host] The ENTIRE toolbar now lives inside an
         // equatable-gated host child. Root cause of the mid-streaming "..."
         // menu refresh (4th attempt, this one from instrumentation): with

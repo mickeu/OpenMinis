@@ -58,9 +58,7 @@ struct BridgedAssistantHeaderV3: View {
                 ),
                 cornerRadius: 5
             )
-            Text(soulMeta.name.isEmpty ? "Minis" : soulMeta.name)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(ChatColors.primaryText)
+            // [T-avatar-nav] 头像旁边不再显示名字（SOUL name 只留在设置/改名里）。
         }
         // [T-ios-assistant-header-open-soul] Hit area and tap, applied to the
         // icon+name HStack only — NOT to the full-width row below it.
