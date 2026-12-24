@@ -64,7 +64,6 @@ final class ComposerActionChannel {
 /// [T-ios-crash-navmenu-installer-uaf] One "..." menu action, sent through
 /// ComposerActionChannel and run by AIChatView.handleMenuAction.
 enum ChatMenuAction {
-    case newChat, compact, clearChat, forceSync, forcePull
     case openTerminal, openBrowser, browseFiles, skills, mcps, memories
     case setSpeak(Bool), setEnhancedCache(Bool), setSpeedTier(SpeedTier)
     case setKeepAwake(Bool), setScreenSaverNow(Bool)

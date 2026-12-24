@@ -825,11 +825,6 @@ final class MCPStore: ObservableObject {
             AppLogger(category: "MCPStore").warning("[Sync] skip '\(name)': not a valid CK recordName")
             return
         }
-        Task { await ChatStore.shared.markDirty(
-            recordType: "MCPServerItem",
-            recordId: name,
-            operation: operation
-        ) }
     }
 
     /// Full ServerEntry JSON for the sync builder (verbatim round-trip shape,

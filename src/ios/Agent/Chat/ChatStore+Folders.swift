@@ -93,7 +93,6 @@ extension ChatStore {
             sqlite3_step(stmt)
         }
         sqlite3_finalize(stmt)
-        markDirty(recordType: "Folder", recordId: folder.id)
         return folder
     }
 
@@ -113,7 +112,6 @@ extension ChatStore {
             sqlite3_step(stmt)
         }
         sqlite3_finalize(stmt)
-        markDirty(recordType: "Folder", recordId: id)
     }
 
     /// Rename a folder and (optionally) update its description. Field edits
@@ -144,7 +142,6 @@ extension ChatStore {
             sqlite3_step(stmt)
         }
         sqlite3_finalize(stmt)
-        markDirty(recordType: "Folder", recordId: id)
     }
 
     /// Toggle a folder's pin. Mirrors toggleSessionPin; also bumps
@@ -176,7 +173,6 @@ extension ChatStore {
             sqlite3_step(stmt)
         }
         sqlite3_finalize(stmt)
-        markDirty(recordType: "Folder", recordId: id)
         return newPinned
     }
 
@@ -211,9 +207,7 @@ extension ChatStore {
 
         // Each freed session needs its own push — folder_id lives on SessionV2.
         for sid in memberIds {
-            markDirty(recordType: "Session", recordId: sid)
         }
-        markDirty(recordType: "Folder", recordId: id, operation: "delete")
         return memberIds
     }
 
@@ -258,7 +252,6 @@ extension ChatStore {
                 sqlite3_step(stmt)
             }
             sqlite3_finalize(stmt)
-            markDirty(recordType: "Session", recordId: sid)
         }
     }
 
@@ -289,7 +282,6 @@ extension ChatStore {
         }
         sqlite3_finalize(stmt)
         if changed {
-            markDirty(recordType: "Session", recordId: sessionId)
         }
         return changed
     }

@@ -222,97 +222,6 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// next 60s sync timer.
     var pendingSyncReloadOnIdle = false
 
-    // MARK: - Post-stop sync hold (T-ios-defer-icloud-sync-after-stop)
-
-    /// While the agent loop runs (`isProcessing`), and for a grace window AFTER
-    /// it stops, BOTH iCloud directions are held: no push to cloud, no pull-
-    /// driven local reload. This stops a deferred sync from overwriting the
-    /// just-finished candidate the instant the loop ends (field repro: content
-    /// vanished + a brief loading flash right after Stop). The hold is released
-    /// — and a single catch-up sync (flush dirty push + replay reload) runs —
-    /// when the earliest of these happens: the 60s timer fires, the user leaves
-    /// the session (back to the list), or the app is backgrounded.
-    static let postStopSyncHoldSeconds: TimeInterval = 60
-    /// Deadline of the current hold; nil when not held.
-    private(set) var postStopSyncHoldUntil: Date?
-    private var postStopSyncHoldTimer: Timer?
-
-    /// True while the post-stop grace window is active.
-    var isSyncHeld: Bool {
-        guard let until = postStopSyncHoldUntil else { return false }
-        return until > Date()
-    }
-
-    /// Enter the post-stop hold for the PULL side only, and release the push
-    /// immediately. Called when the agent loop transitions to idle.
-    ///
-    /// [T-icloud-sync-tier1-push-on-idle] This used to also call
-    /// `SyncCore.pause(for: 60)`, holding every outbound record for a full
-    /// minute after the loop ended. That pause never protected anything:
-    /// the on-screen overwrite it was added for (c74a3a313, 2026-06-01) is
-    /// caused by a PULL-driven reload replacing in-memory content, which the
-    /// `isSyncHeld` guard in `reloadMessagesFromDB` and the cancel guard from
-    /// ebe9cb844 already prevent — and our own pushed records come back as
-    /// `ownEcho` and never trigger a reload. Measured cost of the pause on
-    /// two devices: 60 of the 96–160 s it took a finished turn to appear on
-    /// the peer. `persistAgentMessage` is awaited before `isProcessing`
-    /// flips, so on every normal completion the records are already durable
-    /// here; on cancel the kept partial is memory-only and is never marked
-    /// dirty until it persists, so nothing unpersisted can be pushed either.
-    ///
-    /// So: end this vm's send deferral and flush NOW (the store still holds
-    /// the send back if another loop is running), and keep only the pull
-    /// hold — `postStopSyncHoldUntil` + the timer — so a peer change that
-    /// arrived mid-turn is merged at the hold's release, not the instant the
-    /// candidate lands.
-    @MainActor
-    private func beginPostStopSyncHold() {
-        let until = Date().addingTimeInterval(Self.postStopSyncHoldSeconds)
-        postStopSyncHoldUntil = until
-        postStopSyncHoldTimer?.invalidate()
-        postStopSyncHoldTimer = Timer.scheduledTimer(withTimeInterval: Self.postStopSyncHoldSeconds, repeats: false) { [weak self] _ in
-            Task { @MainActor in self?.releasePostStopSyncHold(reason: "timer-60s") }
-        }
-        let owner = String(vmInstanceId)
-        Task {
-            await ChatStore.shared.endSyncSendDeferral(owner: owner)
-            await ChatStore.shared.flushPendingSyncDirty()
-        }
-        logger.info("[SyncHold] BEGIN pull-hold until \(until) (\(Int(Self.postStopSyncHoldSeconds))s), push released now sid=\(self.sessionId?.prefix(8) ?? "nil")")
-    }
-
-    /// Release the hold early/at-deadline and run one catch-up sync: resume
-    /// SyncCore, flush deferred dirty (push), and replay any pending reload
-    /// (pull). Idempotent — safe to call from any of the release triggers.
-    @MainActor
-    func releasePostStopSyncHold(reason: String) {
-        guard postStopSyncHoldUntil != nil else { return }
-        postStopSyncHoldUntil = nil
-        postStopSyncHoldTimer?.invalidate()
-        postStopSyncHoldTimer = nil
-        // [T-p0-sync-defer-refcount] Another session's loop may still be
-        // streaming. Its own hold/release will resume + flush when IT finishes
-        // (SyncCore.pause is deadline-bounded, so skipping resume here can't
-        // strand it). Only release this vm's deferral and let the store decide
-        // whether anything is still holding the send back.
-        let owner = String(vmInstanceId)
-        let othersActive = SessionActivityTracker.shared.activeSessions.contains { $0 != self.sessionId }
-        logger.info("[SyncHold] RELEASE reason=\(reason) sid=\(self.sessionId?.prefix(8) ?? "nil") othersActive=\(othersActive) — \(othersActive ? "deferring catch-up to the running session" : "resuming sync + catch-up")")
-        // [T-icloud-sync-tier1-push-on-idle] Push was already released and
-        // flushed in beginPostStopSyncHold; SyncCore was never paused, so
-        // there is nothing to resume. `endSyncSendDeferral` is set-based and
-        // idempotent — call it again only as a belt-and-braces for the
-        // paths that reach here without having gone through begin (deinit,
-        // background). It does not re-flush.
-        _ = othersActive
-        Task { await ChatStore.shared.endSyncSendDeferral(owner: owner) }
-        // Pull: replay a deferred reload now that it's safe.
-        if pendingSyncReloadOnIdle, !isProcessing, sessionId != nil {
-            pendingSyncReloadOnIdle = false
-            Task { @MainActor in await self.reloadMessagesFromDB(reason: "syncHoldReleased(\(reason))") }
-        }
-    }
-
     /// Cancellable for tracking `isProcessing` → `SessionActivityTracker`.
     private var activityTrackingCancellable: AnyCancellable?
     private var captureSuppressCancellable: AnyCancellable?
@@ -324,7 +233,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     private var syncChangeObserver: Any?
     /// Observer for group binding changes to update in-memory context limit.
     /// Observer that releases the post-stop sync hold when the app backgrounds.
-    private var backgroundSyncHoldObserver: Any?
+    private var bgHintBackgroundObserver: Any?
     /// [T-tool-bg-suspended-hint] Observer firing on foreground return; stamps
     /// still-running browser tool blocks that have spanned a background period
     /// and exceeded the long-run threshold so the chat capsule can hint at the
@@ -360,17 +269,13 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             Task { @MainActor in self.invalidateAttributedStringCaches() }
         }
 
-        // [T-ios-defer-icloud-sync-after-stop] Backgrounding is a release
-        // trigger for the post-stop sync hold — let the held catch-up sync run
-        // before the app suspends, instead of waiting out the 60s window.
-        backgroundSyncHoldObserver = NotificationCenter.default.addObserver(
+        // [T-tool-bg-suspended-hint] Remember when we went to background so a
+        // foreground return can tell a browser task actually spanned it.
+        bgHintBackgroundObserver = NotificationCenter.default.addObserver(
             forName: AppLifecycle.didEnterBackground, object: nil, queue: .main
         ) { [weak self] _ in
             guard let self else { return }
-            // [T-tool-bg-suspended-hint] Remember when we went to background so
-            // a foreground return can tell a browser task actually spanned it.
             self.bgHintBackgroundEntryDate = Date()
-            Task { @MainActor in self.releasePostStopSyncHold(reason: "background") }
         }
 
         // [T-tool-bg-suspended-hint] On foreground return, flag any still-running
@@ -605,19 +510,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // [T-deferred-sync-reload] Drain any sync reloads that
                     // arrived during the send so the UI catches up with the DB
                     // now that the stream finished.
-                    // [T-ios-defer-icloud-sync-after-stop] BUT not while the
-                    // post-stop hold is active — replaying a reload here is the
-                    // exact overwrite we're preventing. Keep the flag armed; the
-                    // hold release (timer / leave / background) replays it.
                     if self.pendingSyncReloadOnIdle, let sid = self.sessionId {
-                        if self.isSyncHeld {
-                            logger.info("[ReloadTrace] HOLD reason=isProcessing→false sid=\(sid.prefix(8)) — deferred reload kept until post-stop hold releases")
-                        } else {
-                            self.pendingSyncReloadOnIdle = false
-                            logger.info("[ReloadTrace] DRAIN reason=isProcessing→false sid=\(sid.prefix(8)) — replaying deferred sync reload")
-                            Task { @MainActor in
-                                await self.reloadMessagesFromDB(reason: "deferredSyncReloadOnIdle")
-                            }
+                        self.pendingSyncReloadOnIdle = false
+                        logger.info("[ReloadTrace] DRAIN reason=isProcessing→false sid=\(sid.prefix(8)) — replaying deferred sync reload")
+                        Task { @MainActor in
+                            await self.reloadMessagesFromDB(reason: "deferredSyncReloadOnIdle")
                         }
                     }
                 }
@@ -675,18 +572,13 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // and deinit is nonisolated; `_deinitSnapshot` is updated on the
         // main actor during normal flow so we can read it here safely.
         logger.info("🔄SESSION [vm=\(vmId)] deinit lastKnown: \(self._deinitSnapshot)")
-        // [T-p0-sync-defer-refcount] A vm evicted mid-hold never reaches
-        // releasePostStopSyncHold (the timer holds self weakly); drop its
-        // deferral so it cannot pin iCloud sends off forever.
-        let owner = String(vmId)
-        Task { await ChatStore.shared.endSyncSendDeferral(owner: owner) }
         if let observer = fontChangeObserver {
             NotificationCenter.default.removeObserver(observer)
         }
         if let observer = syncChangeObserver {
             NotificationCenter.default.removeObserver(observer)
         }
-        if let observer = backgroundSyncHoldObserver {
+        if let observer = bgHintBackgroundObserver {
             NotificationCenter.default.removeObserver(observer)
         }
         if let observer = bgHintForegroundObserver {
@@ -864,14 +756,6 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         didSet {
             _deinitSnapshot = "isProcessing=\(isProcessing) session=\(sessionId ?? "nil") draft=\(draftId ?? "nil")"
             if isProcessing && !oldValue {
-                // Agent loop starting — defer iCloud sync sends until completion.
-                // [T-p0-sync-defer-refcount] Owner-keyed: two sessions can run
-                // loops concurrently (ViewModelCache + SessionConcurrencyManager),
-                // and a plain bool let the first loop to finish un-defer sync
-                // under the one still streaming. The deferral for this vm is
-                // released in releasePostStopSyncHold (or deinit).
-                let owner = String(vmInstanceId)
-                Task { await ChatStore.shared.beginSyncSendDeferral(owner: owner) }
                 // [T-ios-defer-icloud-sync-after-stop] A new turn supersedes any
                 // pending post-stop hold; clear it WITHOUT a catch-up sync (the
                 // new turn re-pauses sync via setSyncSendDeferred anyway).
@@ -892,13 +776,6 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 StreamingHangLogger.shared.acquire(reason: "isProcessing=true session=\(sessionId ?? "nil")")
                 #endif
             } else if !isProcessing && oldValue {
-                // [T-ios-defer-icloud-sync-after-stop] Agent loop finished. Do
-                // NOT flush the deferred iCloud push or replay a pull reload now
-                // — that immediate sync is what overwrote the just-finished
-                // candidate. Instead enter the post-stop hold: both directions
-                // stay paused for the grace window, then a single catch-up sync
-                // runs on release (60s timer / leave session / background).
-                beginPostStopSyncHold()
                 #if os(iOS)
                 StreamingHangLogger.shared.release(reason: "isProcessing=false session=\(sessionId ?? "nil")")
                 #endif

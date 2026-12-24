@@ -124,8 +124,6 @@ struct ChatToolbarKey: Equatable {
     let navTitle: NavTitleKey
     let messagesEmpty: Bool
     let hasSession: Bool
-    let isForcePulling: Bool
-    let iCloudSyncEnabled: Bool
     let memoryEnabled: Bool
     let speakEnabled: Bool
     let showEnhancedCacheToggle: Bool
@@ -203,8 +201,6 @@ struct ChatToolbarHost<Title: View, Trailing: View>: View, Equatable {
             }
             if lhs.key.messagesEmpty != rhs.key.messagesEmpty { diffs.append("messagesEmpty") }
             if lhs.key.hasSession != rhs.key.hasSession { diffs.append("hasSession") }
-            if lhs.key.isForcePulling != rhs.key.isForcePulling { diffs.append("isForcePulling") }
-            if lhs.key.iCloudSyncEnabled != rhs.key.iCloudSyncEnabled { diffs.append("iCloudSyncEnabled") }
             if lhs.key.memoryEnabled != rhs.key.memoryEnabled { diffs.append("memoryEnabled") }
             if lhs.key.speakEnabled != rhs.key.speakEnabled { diffs.append("speakEnabled") }
             if lhs.key.showEnhancedCacheToggle != rhs.key.showEnhancedCacheToggle { diffs.append("showEnhancedCacheToggle") }
@@ -300,8 +296,6 @@ struct ChatCollapsedTrailingItem<Content: View>: ToolbarContent {
 private struct ChatTrailingMenu: View, Equatable {
     let messagesEmpty: Bool
     let hasSession: Bool
-    let isForcePulling: Bool
-    let iCloudSyncEnabled: Bool
     let memoryEnabled: Bool
     let speakEnabled: Bool
     let showEnhancedCacheToggle: Bool
@@ -321,8 +315,6 @@ private struct ChatTrailingMenu: View, Equatable {
     let onNewChat: () -> Void
     let onCompact: () -> Void
     let onClearChat: () -> Void
-    let onForceSync: () -> Void
-    let onForcePull: () -> Void
     let onOpenTerminal: () -> Void
     let onOpenBrowser: () -> Void
     let onBrowseFiles: () -> Void
@@ -341,8 +333,6 @@ private struct ChatTrailingMenu: View, Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.messagesEmpty == rhs.messagesEmpty
             && lhs.hasSession == rhs.hasSession
-            && lhs.isForcePulling == rhs.isForcePulling
-            && lhs.iCloudSyncEnabled == rhs.iCloudSyncEnabled
             && lhs.memoryEnabled == rhs.memoryEnabled
             && lhs.speakEnabled == rhs.speakEnabled
             && lhs.showEnhancedCacheToggle == rhs.showEnhancedCacheToggle
@@ -380,22 +370,6 @@ private struct ChatTrailingMenu: View, Equatable {
             .disabled(messagesEmpty)
 
             Divider()
-
-            // iCloud sync actions: iOS 17+ (v2 sync engine) AND the user's
-            // iCloud Sync toggle on.
-            if #available(iOS 17.0, *), iCloudSyncEnabled {
-                Button { onForceSync() } label: {
-                    Label(AppLocalized("Force iCloud Sync"), systemImage: "icloud.and.arrow.up")
-                }
-                .disabled(!hasSession || isForcePulling)
-
-                Button { onForcePull() } label: {
-                    Label(AppLocalized("Force Pull Messages"), systemImage: "icloud.and.arrow.down")
-                }
-                .disabled(!hasSession || isForcePulling)
-
-                Divider()
-            }
 
             Button { onOpenTerminal() } label: {
                 Label(AppLocalized("Open Terminal"), systemImage: "terminal")
@@ -543,8 +517,6 @@ private struct ChatTrailingMenu: View, Equatable {
 struct ChatTrailingMenuButton: UIViewRepresentable {
     let messagesEmpty: Bool
     let hasSession: Bool
-    let isForcePulling: Bool
-    let iCloudSyncEnabled: Bool
     let memoryEnabled: Bool
     let speakEnabled: Bool
     let showEnhancedCacheToggle: Bool
@@ -565,8 +537,6 @@ struct ChatTrailingMenuButton: UIViewRepresentable {
     let onNewChat: () -> Void
     let onCompact: () -> Void
     let onClearChat: () -> Void
-    let onForceSync: () -> Void
-    let onForcePull: () -> Void
     let onOpenTerminal: () -> Void
     let onOpenBrowser: () -> Void
     let onBrowseFiles: () -> Void
@@ -591,9 +561,7 @@ struct ChatTrailingMenuButton: UIViewRepresentable {
     struct Key: Equatable {
         let messagesEmpty: Bool
         let hasSession: Bool
-        let isForcePulling: Bool
-        let iCloudSyncEnabled: Bool
-        let memoryEnabled: Bool
+                let memoryEnabled: Bool
         let speakEnabled: Bool
         let showEnhancedCacheToggle: Bool
         let enhancedCacheEnabled: Bool
@@ -606,7 +574,6 @@ struct ChatTrailingMenuButton: UIViewRepresentable {
 
     fileprivate var key: Key {
         Key(messagesEmpty: messagesEmpty, hasSession: hasSession,
-            isForcePulling: isForcePulling, iCloudSyncEnabled: iCloudSyncEnabled,
             memoryEnabled: memoryEnabled, speakEnabled: speakEnabled,
             showEnhancedCacheToggle: showEnhancedCacheToggle,
             enhancedCacheEnabled: enhancedCacheEnabled,
@@ -717,20 +684,6 @@ struct ChatTrailingMenuButton: UIViewRepresentable {
                      image: UIImage(systemName: "trash"),
                      attributes: key.messagesEmpty ? [.destructive, .disabled] : [.destructive]) { _ in coordinator.parent.onClearChat() },
         ]))
-
-        // Same gate as before: iOS 17+ (v2 sync engine) AND the user's
-        // iCloud Sync toggle on.
-        if #available(iOS 17.0, *), key.iCloudSyncEnabled {
-            let disabled: UIMenuElement.Attributes = (!key.hasSession || key.isForcePulling) ? [.disabled] : []
-            groups.append(UIMenu(options: .displayInline, children: [
-                UIAction(title: AppLocalized("Force iCloud Sync"),
-                         image: UIImage(systemName: "icloud.and.arrow.up"),
-                         attributes: disabled) { _ in coordinator.parent.onForceSync() },
-                UIAction(title: AppLocalized("Force Pull Messages"),
-                         image: UIImage(systemName: "icloud.and.arrow.down"),
-                         attributes: disabled) { _ in coordinator.parent.onForcePull() },
-            ]))
-        }
 
         groups.append(UIMenu(options: .displayInline, children: [
             UIAction(title: AppLocalized("Open Terminal"),

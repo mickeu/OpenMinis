@@ -223,45 +223,4 @@ extension AIChatView {
         }
     }
     #endif
-
-    // MARK: - Fork Banner (Read-Only Mode)
-
-    #if DEBUG
-    var forkBanner: some View {
-        VStack(spacing: 0) {
-            Divider()
-            HStack {
-                Image(systemName: "eye")
-                    .foregroundStyle(.secondary)
-                Text("Read-only session from another device")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button {
-                    guard let sid = sessionId, let devId = remoteDeviceId else { return }
-                    Task {
-                        if let forked = await SessionForkManager.shared.forkSession(
-                            remoteSessionId: sid, remoteDeviceId: devId
-                        ) {
-                            // Navigate to the forked session
-                            NotificationCenter.default.post(
-                                name: .sessionDidCreate,
-                                object: forked.id,
-                                userInfo: ["navigate": true]
-                            )
-                        }
-                    }
-                } label: {
-                    Label("Fork to Continue", systemImage: "arrow.branch")
-                        .font(.subheadline.weight(.medium))
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(.ultraThinMaterial)
-        }
-    }
-    #endif
 }

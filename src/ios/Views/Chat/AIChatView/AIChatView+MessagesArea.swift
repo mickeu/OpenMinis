@@ -60,15 +60,6 @@ extension AIChatView {
                 onTakeoverDone: { [vm] in vm.resumeFromBrowserTakeover() },
                 onCompact: { [composerActions] msgId in _ = composerActions.send(.compactMessage(msgId)) },
                 onRevertCompact: { [vm] in Task { await vm.revertCompact() } },
-                onForceSync: { [vm] in
-                    guard let sid = vm.sessionId else { return }
-                    Task {
-                        let count = await ChatStore.shared.forceSyncSession(sid)
-                        if #available(iOS 17.0, *), count > 0 {
-                            SyncCore.shared.scheduleSend(delay: 1)
-                        }
-                    }
-                },
                 onShareMessages: { [composerActions] messageId in _ = composerActions.send(.shareMessage(messageId)) },
                 maxContentWidth: maxContentWidth ?? 0,
                 floatingBarHeight: floatingBarHeight,

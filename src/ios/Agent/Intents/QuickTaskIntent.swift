@@ -7,8 +7,6 @@ import UserNotifications
 enum QuickTask: String, AppEnum {
     case analyzeSleep
     case healthReport
-    case checkWeather
-    case morningBriefing
     case checkCalendar
     case takePhoto
     case setAlarm
@@ -19,8 +17,6 @@ enum QuickTask: String, AppEnum {
     static var caseDisplayRepresentations: [QuickTask: DisplayRepresentation] = [
         .analyzeSleep:   DisplayRepresentation(title: "Analyze Sleep", subtitle: "分析睡眠"),
         .healthReport:   DisplayRepresentation(title: "Health Report", subtitle: "健康报告"),
-        .checkWeather:   DisplayRepresentation(title: "Check Weather", subtitle: "查看天气"),
-        .morningBriefing: DisplayRepresentation(title: "Morning Briefing", subtitle: "早间简报"),
         .checkCalendar:  DisplayRepresentation(title: "Check Calendar", subtitle: "查看日程"),
         .takePhoto:      DisplayRepresentation(title: "Take Photo", subtitle: "拍照"),
         .setAlarm:       DisplayRepresentation(title: "Set Alarm", subtitle: "设置闹钟"),
@@ -33,10 +29,6 @@ enum QuickTask: String, AppEnum {
             return "Read my recent sleep data (apple-healthkit sleep), analyze sleep quality and generate a report"
         case .healthReport:
             return "Read my health data for today: steps (apple-healthkit steps --today), heart rate (apple-healthkit heart-rate --today), blood oxygen, and generate a daily health report"
-        case .checkWeather:
-            return "Check today's weather (apple-weather) and give clothing and travel suggestions"
-        case .morningBriefing:
-            return "Give me a morning briefing for today: first check the weather (apple-weather), then check today's calendar events (apple-calendar), finally search for important news today using the browser, and summarize into a briefing"
         case .checkCalendar:
             return "Check my schedule for today and tomorrow (apple-calendar)"
         case .takePhoto:

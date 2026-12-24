@@ -78,8 +78,6 @@ extension AIChatView {
             navTitle: navTitleKey,
             messagesEmpty: vm.messages.isEmpty,
             hasSession: vm.sessionId != nil,
-            isForcePulling: isForcePulling,
-            iCloudSyncEnabled: iCloudSyncEnabled,
             memoryEnabled: vm.memoryEnabled,
             speakEnabled: cached.vm.speakEnabled,
             showEnhancedCacheToggle: cached.vm.showEnhancedCacheToggle,

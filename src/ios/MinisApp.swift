@@ -208,17 +208,6 @@ struct MinisApp: App {
         }
     }
 
-    /// [T-ios-reboot-keychain-identity-rotation] The sync bootstrap, factored out
-    /// so the launch path and the protected-data-available retry call exactly the
-    /// same thing. Both engines self-guard against double-start.
-    @available(iOS 17.0, *)
-    @MainActor
-    private static func startSyncEngines() async {
-        await SyncV2Bootstrap.startIfEnabled()
-        if !SyncV2Bootstrap.shouldPauseV1() {
-            await CloudSyncEngine.shared.start()
-        }
-    }
 
     var body: some Scene {
         WindowGroup {
@@ -454,37 +443,6 @@ struct MinisApp: App {
                     // Create /var/minis/mounts/<name> symlinks in the fakefs now
                     // that the rootfs exists and mounts are active.
                     AIChatViewModel.refreshMountedFolderSymlinks()
-                    // Start iCloud sync engine. v2 takes precedence when its
-                    // feature flag is on (see SyncV2Bootstrap); v1 stays
-                    // paused while v2 is active. When v2 is off, v1 boots
-                    // exactly as before.
-                    if #available(iOS 17.0, *) {
-                        Task { @MainActor in
-                            await Self.startSyncEngines()
-                        }
-                        // [T-ios-reboot-keychain-identity-rotation] Retry once
-                        // protected data unlocks.
-                        //
-                        // This `.onAppear` fires when the root view MOUNTS, not on
-                        // every foreground, so it is a one-shot. Both sync
-                        // bootstraps now bail when the device identity is
-                        // provisional (Keychain unreadable on a pre-first-unlock
-                        // reboot relaunch) — without this observer that bail would
-                        // trade a corrupted zone for no sync at all until the user
-                        // force-quit the app.
-                        //
-                        // Both entry points are idempotent (`syncEngine == nil`
-                        // guard in v1; v2's own start flag), so an extra call on a
-                        // healthy launch is a no-op.
-                        NotificationCenter.default.addObserver(
-                            forName: UIApplication.protectedDataDidBecomeAvailableNotification,
-                            object: nil, queue: .main
-                        ) { _ in
-                            Task { @MainActor in
-                                await Self.startSyncEngines()
-                            }
-                        }
-                    }
                 }
         }
         .commands {
@@ -660,35 +618,13 @@ struct MinisApp: App {
                     }
                 }
             }
-            // Trigger iCloud sync on foreground resume: fetch remote changes + send local dirty records.
-            // Route to whichever engine is active. v1 must stay quiet whenever
-            // v2 has taken over (SyncV2Bootstrap.shouldPauseV1 == true) —
-            // otherwise v1's triggerFetch round-trips v1 records every scene-
-            // active tick, observed as endless `[iCloud] mergeRemoteMessage
-            // SKIP (local newer)` log spam plus continuous v1-side dirty
-            // drain that competes with v2's send pipeline.
+            // [T-copilot-models-refresh-window] Re-check the model-list
+            // refresh window on every return to the foreground, so a
+            // model a provider enabled while the app sat open appears
+            // without waiting for the next cold launch.
             if #available(iOS 17.0, *) {
                 Task { @MainActor in
-                    if SyncV2Bootstrap.shouldPauseV1() {
-                        // [T-icloud-device-heartbeat] Re-announce this device on
-                        // every foreground resume so peers see a fresh lastSeen.
-                        // The record was previously written ONCE per process
-                        // lifetime (V2 startup); a Mac app left open for days
-                        // never refreshed it and read as "last seen N days ago".
-                        if !DeviceIdentity.isProvisional {
-                            await ChatStore.shared.markDirty(recordType: "SyncDeviceV2", recordId: DeviceIdentity.deviceId)
-                        }
-                        // [T-copilot-models-refresh-window] Re-check the model-list
-                        // refresh window on every return to the foreground, so a
-                        // model a provider enabled while the app sat open appears
-                        // without waiting for the next cold launch.
-                        ProviderConfigStore.shared.refreshAllModelsIfNeeded()
-                        await SyncCore.shared.fetchNow(trigger: .foregroundTimer)
-                        await SyncCore.shared.sendNow(trigger: .foregroundTimer)
-                    } else {
-                        await CloudSyncEngine.shared.triggerFetch()
-                        await CloudSyncEngine.shared.triggerSend()
-                    }
+                    ProviderConfigStore.shared.refreshAllModelsIfNeeded()
                 }
             }
 
@@ -799,7 +735,7 @@ struct MinisApp: App {
         guard previous != current else { return }
         UserDefaults.standard.set(current, forKey: key)
 
-        guard let container = fm.containerURL(forSecurityApplicationGroupIdentifier: "group.com.openminis.app") else { return }
+        guard let container = fm.containerURL(forSecurityApplicationGroupIdentifier: "group.W98A28M8HV.LhPof") else { return }
         let dir = container.appendingPathComponent("MinisConfig", isDirectory: true)
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent("fp-sync-trace.log")
@@ -1191,7 +1127,7 @@ struct MinisApp: App {
     private static func migrateSharedDirToAppGroup() {
         let fm = FileManager.default
         let library = fm.urls(for: .libraryDirectory, in: .userDomainMask).first!
-        let container = fm.containerURL(forSecurityApplicationGroupIdentifier: "group.com.openminis.app")!
+        let container = fm.containerURL(forSecurityApplicationGroupIdentifier: "group.W98A28M8HV.LhPof")!
 
         let migrations: [(source: URL, dest: URL, label: String)] = [
             // Legacy Library/MinisChat/shared → new shared
@@ -1232,7 +1168,7 @@ struct MinisApp: App {
     /// targets logged during MOUNT setup.
     private static func logFPSyncTracePaths() {
         let fm = FileManager.default
-        let groupID = "group.com.openminis.app"
+        let groupID = "group.W98A28M8HV.LhPof"
         let containerURL = fm.containerURL(forSecurityApplicationGroupIdentifier: groupID)
         let containerPath = containerURL?.path ?? "<nil>"
         let resolvedContainer = containerURL?.resolvingSymlinksInPath().path ?? "<nil>"

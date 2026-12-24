@@ -93,10 +93,6 @@ extension ChatStore {
         }
         // Queue cloud deletions BEFORE removing local rows so the SELECTs
         // below can still enumerate child ids. Peers receive op=delete
-        // for the session + each child and apply them as hard deletes
-        // (see TombstoneManager.applyRemoteSessionDeletion).
-        markSessionForCloudDeletion(id)
-
         deleteSessionLocalRowsOnly(id)
 
         // [T-icloud-deleted-session-resurrection] Record a recent-delete
@@ -316,10 +312,6 @@ extension ChatStore {
             sqlite3_step(stmt)
         }
         sqlite3_finalize(stmt)
-        // Clean up per-session etag cache
-        if #available(iOS 17.0, *) {
-            Task { @MainActor in CloudSyncEngine.shared.removeSessionCache(id) }
-        }
         // [T-ios-session-paused-badge] Drop any badge state for a deleted session
         // so a stale "paused" badge can't linger in the persisted store.
         Task { @MainActor in SessionBadgeStore.shared.clearAll(for: id) }
@@ -339,68 +331,5 @@ extension ChatStore {
         Task { @MainActor in
             NotificationCenter.default.post(name: .chatSessionDidDelete, object: id)
         }
-    }
-
-    /// Mark a session and all its child records (messages, compact markers) as
-    /// pending iCloud deletion. Called from deleteSession before the local rows
-    /// disappear so we can still enumerate the ids.
-    private func markSessionForCloudDeletion(_ sessionId: String) {
-        guard !syncZoneName.isEmpty else { return }
-        // Session itself
-        markDirty(recordType: "Session", recordId: sessionId, operation: "delete")
-        // Messages
-        let msgSql = "SELECT id FROM messages WHERE session_id = ?"
-        var msgStmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, msgSql, -1, &msgStmt, nil) == SQLITE_OK {
-            sqlite3_bind_text(msgStmt, 1, (sessionId as NSString).utf8String, -1, nil)
-            while sqlite3_step(msgStmt) == SQLITE_ROW {
-                let msgId = String(cString: sqlite3_column_text(msgStmt, 0))
-                markDirty(recordType: "Message", recordId: msgId, operation: "delete")
-            }
-        }
-        sqlite3_finalize(msgStmt)
-        // Compact markers
-        let cmSql = "SELECT id FROM compact_markers WHERE session_id = ?"
-        var cmStmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, cmSql, -1, &cmStmt, nil) == SQLITE_OK {
-            sqlite3_bind_text(cmStmt, 1, (sessionId as NSString).utf8String, -1, nil)
-            while sqlite3_step(cmStmt) == SQLITE_ROW {
-                let cmId = String(cString: sqlite3_column_text(cmStmt, 0))
-                markDirty(recordType: "CompactMarker", recordId: cmId, operation: "delete")
-            }
-        }
-        sqlite3_finalize(cmStmt)
-        // SessionFile records — walk the workspace and queue a delete for
-        // every file that lives on iCloud. MUST run before
-        // deleteSessionMedia removes the local files. recordIds are
-        // "<sessionId>:<rel>" matching appendMediaFile +
-        // scanAndMarkSessionFilesForResurrect.
-        let sessionDir = minisBaseURL.appendingPathComponent(sessionId, isDirectory: true)
-        var fileDeleteCount = 0
-        if let enumerator = FileManager.default.enumerator(
-            at: sessionDir,
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles]
-        ) {
-            for case let url as URL in enumerator {
-                guard let isFile = (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile,
-                      isFile else { continue }
-                let rel = url.path.replacingOccurrences(of: sessionDir.path + "/", with: "")
-                markDirty(recordType: "SessionFile", recordId: "\(sessionId):\(rel)", operation: "delete")
-                fileDeleteCount += 1
-            }
-        }
-        iCloudLogger.info("[iCloud] deleteSession \(sessionId.prefix(8)) → cloud delete queued: \(fileDeleteCount) SessionFile records (in addition to Session/Message/CompactMarker tombstones)")
-    }
-
-    /// Public entry: queue a SessionFile cloud delete for one file under
-    /// a session's workspace. Used by FileBrowserView.deleteItem when the
-    /// user removes a file inside `Library/MinisChat/minis/<sid>/...`.
-    /// `relPath` must be "<subdir>/<rest>" matching the recordId scheme.
-    func markSessionFileForCloudDeletion(sessionId: String, relPath: String) {
-        guard !syncZoneName.isEmpty, !sessionId.isEmpty, !relPath.isEmpty else { return }
-        markDirty(recordType: "SessionFile",
-                  recordId: "\(sessionId):\(relPath)",
-                  operation: "delete")
     }
 }

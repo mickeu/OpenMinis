@@ -107,8 +107,6 @@ extension CollectionViewMessageListV3.Coordinator {
             let edit = onEdit
             let deleteFrom = onDeleteFrom
             let compact = onCompact
-            let forceSync = onForceSync
-            bridge.onForceSync = forceSync
 
             bridge.onShowCompactSummary = { [weak self] summary in
                 guard let self else { return }

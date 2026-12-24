@@ -424,7 +424,6 @@ struct AIChatView: View {
     /// [T-stop-scope] Sub agents or scheduled tasks were running when that
     /// confirmation opened: it then offers stopping only the turn as well.
     @State var newChatStopHasBackground = false
-    @State var showForcePullConfirm = false
     // [inline-voice] Inline voice input mode: the composer's text area becomes a
     // VAD waveform + live transcript when active. Backed by a shared in-memory
     // preference so the voice/text choice carries across sessions (reset on cold
@@ -450,7 +449,6 @@ struct AIChatView: View {
     /// iPhone Duo screenshots: 24pt on the outer screen, 21pt on the inner
     /// one; the system does not expose the item's frame.
     static let verticalBarComposerDrop: CGFloat = 22
-    @AppStorage("cloudSync.v2.enabled") var iCloudSyncEnabled: Bool = false
     /// [T-codex-fast-mode] Codex Fast Mode toggle ("..." menu, OpenAI OAuth
     /// only). Same key OpenAIProvider reads at request-build time; @AppStorage
     /// so the toolbar (menu checkmark + nav bolt badge) re-renders on flip.
@@ -475,8 +473,6 @@ struct AIChatView: View {
     // new `String(localized:)` result through to `updateUIView`, which
     // already syncs the placeholder UILabel via its viewWithTag(999) path.
     @AppStorage("appLanguage") private var observedAppLanguage: String = ""
-    @State var isForcePulling = false
-    @State var forcePullToast: String?
     @State var compactConfirmMessageId: UUID?
     /// True while unsent share-extension content is in the input bar.
     @State var hasInjectedShareContent = false
@@ -1076,14 +1072,6 @@ struct AIChatView: View {
                 titlePillEditSession = nil
             }
         }
-        .alert(AppLocalized("Force Pull Messages"), isPresented: $showForcePullConfirm) {
-            Button(AppLocalized("Pull from iCloud"), role: .destructive) {
-                runForcePull()
-            }
-            Button(AppLocalized("Cancel"), role: .cancel) {}
-        } message: {
-            Text(AppLocalized("This will delete all local messages for this chat and re-download them from iCloud. Local changes that haven't synced yet will be lost. Continue?"))
-        }
         // [T-ios-json-open-provider-import-prompt] Shared/opened Provider-export
         // JSON: let the user choose import-as-provider vs add-as-attachment.
         // Extracted into a single modifier so the body's type-check stays cheap.
@@ -1093,19 +1081,6 @@ struct AIChatView: View {
             onImport: { json in configStore.importInstanceJSON(json) },
             onAttach: { url in vm.addFileAttachment(from: url) }
         ))
-        .overlay(alignment: .top) {
-            if let msg = forcePullToast {
-                Text(msg)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(Color.accentColor, in: Capsule())
-                    .padding(.top, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .animation(.spring(response: 0.3), value: forcePullToast)
         // [T-browser-download-ux-v2] Downloads panel opened from the floating
         // download button (mounted next to the scroll buttons, see
         // downloadFloatingButton). Completed rows jump to the file browser

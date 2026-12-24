@@ -130,18 +130,6 @@ struct SessionContextMenu: View, Equatable {
                 }
             }
         }
-        if iCloudSyncVisible {
-            Button {
-                actions.send(.forceSync(key.sid))
-            } label: {
-                Label("Force iCloud Sync", systemImage: "icloud.and.arrow.up")
-            }
-            Button {
-                actions.send(.forcePull(key.sid))
-            } label: {
-                Label("Force Pull Messages", systemImage: "icloud.and.arrow.down")
-            }
-        }
         Button {
             actions.send(.select(key.sid))
         } label: {
@@ -162,13 +150,6 @@ struct SessionContextMenu: View, Equatable {
         } label: {
             Label("Delete", systemImage: "trash")
         }
-    }
-
-    private var iCloudSyncVisible: Bool {
-        if #available(iOS 17.0, *) {
-            return UserDefaults.standard.bool(forKey: "cloudSync.v2.enabled")
-        }
-        return false
     }
 }
 

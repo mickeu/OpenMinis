@@ -251,7 +251,6 @@ extension ChatStore {
                 sqlite3_step(mUpdStmt)
                 report.markersUpgraded += 1
                 // Mark marker as dirty so the upgraded field propagates to iCloud.
-                markDirty(recordType: "CompactMarker", recordId: lm.id)
             }
         }
         sqlite3_finalize(mUpdStmt)

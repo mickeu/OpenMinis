@@ -343,13 +343,6 @@ class StorageManagementViewModel: ObservableObject {
 
         var backupActive = await BackupActivityLock.shared.isBusy
             || BackupRunController.shared.isRunning
-        #if DEBUG
-        // ICloudBackupManager exists only in DEBUG builds
-        // (Agent/Sync/ICloudBackupManager.swift); Release has no iCloud backup to wait for.
-        backupActive = backupActive
-            || ICloudBackupManager.shared.isBackingUp
-            || ICloudBackupManager.shared.isRestoring
-        #endif
         let shellBooted = ISHKernel.shared.isBooted
         let shellTmpURL = RootfsManager.shared.dataPath.appendingPathComponent("tmp", isDirectory: true)
 

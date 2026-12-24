@@ -21,9 +21,9 @@ enum AppDirectories {
     /// iOS `NSHomeDirectory()` (the sandbox root); macOS the data root.
     static var home: String { MinisHomeDirectory() }
 
-    /// The App Group container (`group.com.openminis.app`). iOS: the system's
+    /// The App Group container (`group.W98A28M8HV.LhPof`). iOS: the system's
     /// group container, unchanged. macOS: <root>/AppGroup - the native app has
-    /// no app group, and ~/Library/Group Containers/group.com.openminis.app
+    /// no app group, and ~/Library/Group Containers/group.W98A28M8HV.LhPof
     /// belongs to the iPad app installed on the same Mac, whose data must not
     /// be read or written here.
     static func appGroupContainer(_ groupID: String) -> URL? {

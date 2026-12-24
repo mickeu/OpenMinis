@@ -4,7 +4,7 @@
 //
 //  AIChatView, the navigation bar's "..." menu: builds ChatTrailingMenu with
 //  this page's actions, opens the share picker, starts a New Chat (confirming
-//  first while a task runs) and runs Force Sync / Force Pull.
+//  first while a task runs) 
 //
 //  Map of the AIChatView files: AIChatView/AIChatView.swift.
 //
@@ -47,8 +47,6 @@ extension AIChatView {
         return ChatTrailingMenuButton(
             messagesEmpty: vm.messages.isEmpty,
             hasSession: vm.sessionId != nil,
-            isForcePulling: isForcePulling,
-            iCloudSyncEnabled: iCloudSyncEnabled,
             memoryEnabled: vm.memoryEnabled,
             speakEnabled: cached.vm.speakEnabled,
             showEnhancedCacheToggle: cached.vm.showEnhancedCacheToggle,
@@ -69,8 +67,6 @@ extension AIChatView {
             onNewChat: { [composerActions] in _ = composerActions.send(.menu(.newChat)) },
             onCompact: { [composerActions] in _ = composerActions.send(.menu(.compact)) },
             onClearChat: { [composerActions] in _ = composerActions.send(.menu(.clearChat)) },
-            onForceSync: { [composerActions] in _ = composerActions.send(.menu(.forceSync)) },
-            onForcePull: { [composerActions] in _ = composerActions.send(.menu(.forcePull)) },
             onOpenTerminal: { [composerActions] in _ = composerActions.send(.menu(.openTerminal)) },
             onOpenBrowser: { [composerActions] in _ = composerActions.send(.menu(.openBrowser)) },
             onBrowseFiles: { [composerActions] in _ = composerActions.send(.menu(.browseFiles)) },
@@ -101,8 +97,6 @@ extension AIChatView {
         // command (AIChatViewModel+SlashCommands case "compact").
         case .compact: vm.compactAll()
         case .clearChat: showClearChatConfirm = true
-        case .forceSync: runForceSync()
-        case .forcePull: showForcePullConfirm = true
         case .openTerminal: showTerminal = true
         case .openBrowser: showBrowserSheet = true
         case .browseFiles: showFileBrowser = true
@@ -245,58 +239,6 @@ extension AIChatView {
             showNewChatStopConfirm = true
         } else {
             NotificationCenter.default.post(name: .newChatRequested, object: nil)
-        }
-    }
-
-    // MARK: - Force Sync / Pull
-
-    private func runForceSync() {
-        guard let sid = vm.sessionId, !isForcePulling else { return }
-        isForcePulling = true
-        forcePullToast = AppLocalized("Marking for upload…")
-        Task {
-            let n = await ChatStore.shared.forceSyncSession(sid)
-            if #available(iOS 17.0, *) {
-                await MainActor.run { SyncCore.shared.scheduleSend(delay: 0.5) }
-            }
-            await MainActor.run {
-                isForcePulling = false
-                forcePullToast = AppLocalized("Marked \(n) records for sync. iCloud is uploading now.")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
-                    forcePullToast = nil
-                }
-            }
-        }
-    }
-
-    func runForcePull() {
-        guard let sid = vm.sessionId, !isForcePulling else { return }
-        isForcePulling = true
-        forcePullToast = AppLocalized("Pulling from iCloud…")
-        Task {
-            let outcome = await ChatStore.shared.forcePullSession(sessionId: sid)
-            // Inbound hydration runs asynchronously after applyPortables
-            // hands batches off to MainActor.processInbound, so wait a
-            // beat before reloading. Two reloads cover the case where
-            // the first one lands mid-batch.
-            try? await Task.sleep(nanoseconds: 800_000_000)
-            await vm.reloadMessagesFromDB(reason: "forcePull-tick1")
-            try? await Task.sleep(nanoseconds: 1_200_000_000)
-            await vm.reloadMessagesFromDB(reason: "forcePull-tick2")
-            await MainActor.run {
-                isForcePulling = false
-                switch outcome {
-                case .applied(let pulled, let deleted):
-                    forcePullToast = AppLocalized("Pulled \(pulled) records · removed \(deleted) local")
-                case .cloudEmpty:
-                    forcePullToast = AppLocalized("iCloud has no records for this chat — local messages preserved")
-                case .failed(let msg):
-                    forcePullToast = AppLocalized("Force Pull failed: \(msg) — local messages preserved")
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
-                    forcePullToast = nil
-                }
-            }
         }
     }
 }

@@ -9,8 +9,6 @@ import SwiftUI
 
 struct MemoryManagementView: View {
     @State private var memoryFiles: [MemoryFileItem] = []
-    @State private var forceSyncToast: String?
-    @AppStorage("cloudSync.v2.enabled") private var iCloudSyncEnabled: Bool = false
     /// [T-memory-global-toggle-settings-ui-ios] Global default for whether
     /// a NEW session starts with memory enabled. Default true preserves
     /// today's behavior. Already-created sessions keep their own per-
@@ -59,64 +57,12 @@ struct MemoryManagementView: View {
         }
         .navigationTitle("Memory")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            // The iOS 17 check lives in `showsForceSync`, not here: an
-            // `if #available` inside a ToolbarContentBuilder needs
-            // buildLimitedAvailability, which the Xcode 27.1 SDK marks iOS
-            // 17.5+, so it no longer compiles for the 16.0 target.
-            if showsForceSync {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button {
-                            if #available(iOS 17.0, *) {
-                                Task { await forceSyncMemory() }
-                            }
-                        } label: {
-                            Label(AppLocalized("Force iCloud Sync"),
-                                  systemImage: "arrow.triangle.2.circlepath.icloud")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                }
-            }
-        }
-        .overlay(alignment: .top) {
-            if let msg = forceSyncToast {
-                Text(msg)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(Color.accentColor, in: Capsule())
-                    .padding(.top, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .animation(.spring(response: 0.3), value: forceSyncToast)
         .onAppear { loadFiles() }
         // Refresh when an inbound iCloud merge / memory_write tool / another
         // view writes a memory file. Cheap operation (directory list +
         // per-file mtime/size attrs), safe to run on every notification.
         .onReceive(NotificationCenter.default.publisher(for: .memoryFilesDidChange)) { _ in
             loadFiles()
-        }
-    }
-
-    /// Force sync needs iOS 17 (`forceSyncMemory`); on iOS 16 the menu stays hidden.
-    private var showsForceSync: Bool {
-        guard #available(iOS 17.0, *) else { return false }
-        return iCloudSyncEnabled
-    }
-
-    @available(iOS 17.0, *)
-    private func forceSyncMemory() async {
-        let count = await ForceSyncHelper.markMemoryDirty()
-        await ForceSyncHelper.bidirectionalSync(
-            recordTypes: ["MemoryGlobalV2", "MemoryDailyV2"])
-        forceSyncToast = AppLocalized("Synced \(count) memory files")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-            forceSyncToast = nil
         }
     }
 
@@ -315,14 +261,10 @@ private struct MemoryFileEditView: View {
             // record; per-day logs use the dateKey from the filename.
             if isGlobal {
                 Task {
-                    await ChatStore.shared.markDirty(recordType: "MemoryGlobalV2",
-                                                     recordId: "memory-global")
                 }
             } else {
                 let stem = (fileName as NSString).deletingPathExtension
                 Task {
-                    await ChatStore.shared.markDirty(recordType: "MemoryDailyV2",
-                                                     recordId: stem)
                 }
             }
             NotificationCenter.default.post(name: .memoryFilesDidChange, object: nil)

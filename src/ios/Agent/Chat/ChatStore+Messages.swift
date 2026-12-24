@@ -139,15 +139,11 @@ extension ChatStore {
             touchedSessions.insert(message.sessionId)
             // Always write dirty mark to DB immediately (crash-safe).
             // Only the CloudKit upload trigger (scheduleSend) is deferred.
-            markDirty(recordType: "Message", recordId: message.id)
         }
 
         // Touch sessions once per session
         for sessionId in touchedSessions {
             touchSession(sessionId)
-            markDirty(recordType: "Session", recordId: sessionId)
-            // Track for file scanning on flush
-            pendingSyncSessionIds.insert(sessionId)
         }
 
         exec("COMMIT")
@@ -471,7 +467,6 @@ extension ChatStore {
             sqlite3_bind_text(selStmt, 1, (sessionId as NSString).utf8String, -1, nil)
             while sqlite3_step(selStmt) == SQLITE_ROW {
                 let msgId = String(cString: sqlite3_column_text(selStmt, 0))
-                markDirty(recordType: "Message", recordId: msgId, operation: "delete")
             }
         }
         sqlite3_finalize(selStmt)
@@ -529,7 +524,6 @@ extension ChatStore {
         }
         sqlite3_finalize(stmt)
         // Mark dirty so the rewritten row syncs to iCloud.
-        markDirty(recordType: "Message", recordId: messageId)
         // [T-ios-listsessions-perf] Rewriting a message's parts can change the
         // preview in either direction (text replaced, or emptied out), so
         // recompute rather than fold forward.
@@ -621,7 +615,6 @@ extension ChatStore {
             while sqlite3_step(selectStmt) == SQLITE_ROW {
                 let msgId = String(cString: sqlite3_column_text(selectStmt, 0))
                 toDelete.append(msgId)
-                markDirty(recordType: "Message", recordId: msgId, operation: "delete")
                 logger.warning("[EditSync] markDirty Message id=\(msgId.prefix(8)) op=delete — will push tombstone")
             }
         }
@@ -646,7 +639,7 @@ extension ChatStore {
         logger.warning("[EditSync] [DeleteAfter] DONE sid=\(sessionId.prefix(8)) keepCount=\(keepCount) boundarySortOrder=\(boundaryDesc) deletedRows=\(deletedRows) toDeleteMarked=\(toDelete.count) — after: count=\(afterStats.count) maxSortOrder=\(afterStats.maxSortOrder)")
         if deletedRows > 0 {
             let idSample = toDelete.prefix(10).map { String($0.prefix(8)) }.joined(separator: ",")
-            logger.warning("[EditSync] [DeleteAfter] deleted msg ids (first 10): \(idSample) — these tombstones should appear in next SyncCore outbound batch.deletes")
+            logger.warning("[EditSync] [DeleteAfter] deleted msg ids (first 10): \(idSample)")
         }
     }
 }

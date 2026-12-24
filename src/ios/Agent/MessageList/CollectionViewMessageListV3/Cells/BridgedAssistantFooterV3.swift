@@ -166,14 +166,6 @@ struct BridgedAssistantFooterV3: View {
                             Label(AppLocalized("Search in Chat"), systemImage: "magnifyingglass")
                         }
                     }
-                    if let onForceSync = bridge.onForceSync {
-                        Divider()
-                        Button {
-                            onForceSync()
-                        } label: {
-                            Label(AppLocalized("Force Sync"), systemImage: "arrow.triangle.2.circlepath.icloud")
-                        }
-                    }
                     if let onCompact = bridge.onCompact {
                         Divider()
                         Button(role: .destructive) {

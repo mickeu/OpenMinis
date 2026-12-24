@@ -58,8 +58,6 @@ enum SessionMenuAction {
     case lockSession(String)
     case unlockSession(String)
     case duplicate(String)
-    case forceSync(String)
-    case forcePull(String)
     case select(String)
     case moveToFolder(String)
     /// [FEAT-261104-01] Take an auto-filed chat out of its group.

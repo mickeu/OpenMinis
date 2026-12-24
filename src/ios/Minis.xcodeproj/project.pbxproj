@@ -39,7 +39,6 @@
 		4D41429877F8ABAA18CCBF46 /* ProtectedDataWaitingNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D41468A2770311CDD20E012 /* ProtectedDataWaitingNotice.swift */; };
 		4D414299AEA7401523427567 /* BrowserHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D414606884D3A12D0891328 /* BrowserHistoryView.swift */; };
 		4D4142A013717F07BE01E86C /* ScheduledTaskModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4146A6FEE03E38D4257D31 /* ScheduledTaskModels.swift */; };
-		4D4142B35E4716C7875A02E1 /* SyncLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D41467F56C577CFEA20811C /* SyncLogView.swift */; };
 		4D4142BAEEC1BE810A59E385 /* ChatSearchHighlightCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4146EFDFBBD43A2FC425D5 /* ChatSearchHighlightCenter.swift */; };
 		4D4142BD3768CC20B328CAE6 /* MirrorCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4146133259CC4A99637E14 /* MirrorCatalog.swift */; };
 		4D4142BE92BC3D1F7ACC559C /* CrashDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4146A8127DA9A7CACA9A08 /* CrashDiagnostics.swift */; };
@@ -270,9 +269,6 @@
 		E5CSSPL017B /* ChatStoreModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CSSPL017R /* ChatStoreModels.swift */; };
 		E5CSSPL018B /* ContentPart+ProviderConversion.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CSSPL018R /* ContentPart+ProviderConversion.swift */; };
 		E5CSSPL019B /* RawMessage+Conversion.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CSSPL019R /* RawMessage+Conversion.swift */; };
-		E5CSSPL020B /* ChatStore+SyncDirty.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CSSPL020R /* ChatStore+SyncDirty.swift */; };
-		E5CSSPL021B /* ChatStore+SyncRemoteSessions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CSSPL021R /* ChatStore+SyncRemoteSessions.swift */; };
-		E5CSSPL022B /* ChatStore+SyncRemoteRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CSSPL022R /* ChatStore+SyncRemoteRecords.swift */; };
 		E5CSSPL023B /* ChatStore+BackupRestore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CSSPL023R /* ChatStore+BackupRestore.swift */; };
 		E5CVSET0000000000000A001 /* SettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CVSET0000000000000A011 /* SettingsSheet.swift */; };
 		E5CVSET0000000000000A002 /* AppearanceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CVSET0000000000000A012 /* AppearanceSettingsView.swift */; };
@@ -374,9 +370,7 @@
 		E5L100003 /* OpenOffload.m in Sources */ = {isa = PBXBuildFile; fileRef = E5L100032 /* OpenOffload.m */; };
 		E5L100004 /* CalendarOffload.m in Sources */ = {isa = PBXBuildFile; fileRef = E5L100042 /* CalendarOffload.m */; };
 		E5L100005 /* LocationOffload.m in Sources */ = {isa = PBXBuildFile; fileRef = E5L100052 /* LocationOffload.m */; };
-		E5L100006 /* WeatherOffload.m in Sources */ = {isa = PBXBuildFile; fileRef = E5L100062 /* WeatherOffload.m */; };
 		E5L100007 /* VisionOffload.m in Sources */ = {isa = PBXBuildFile; fileRef = E5L100072 /* VisionOffload.m */; };
-		E5L100008 /* WeatherOffloadBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5L100080 /* WeatherOffloadBridge.swift */; };
 		E5VDB2611100000000000002 /* VisionDocumentBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5VDB2611100000000000001 /* VisionDocumentBridge.swift */; };
 		E5L200012 /* HealthKitOffload.m in Sources */ = {isa = PBXBuildFile; fileRef = E5L200011 /* HealthKitOffload.m */; };
 		E5L200032 /* PhotosOffload.m in Sources */ = {isa = PBXBuildFile; fileRef = E5L200031 /* PhotosOffload.m */; };
@@ -461,15 +455,10 @@
 		E5QTA06B /* ProviderQuotaSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5QTA06F /* ProviderQuotaSection.swift */; };
 		E5QTA07B /* QuotaPickerHints.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5QTA07F /* QuotaPickerHints.swift */; };
 		E5QTA08B /* QuotaDetailSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5QTA08F /* QuotaDetailSheet.swift */; };
-		E5R000001 /* ICloudBackupManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5R000011 /* ICloudBackupManager.swift */; };
-		E5R000002 /* ICloudBackupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5R000012 /* ICloudBackupView.swift */; };
 		E5RSD0001 /* ResourceDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5RSD0011 /* ResourceDiagnostics.swift */; };
 		E5S000001 /* DeviceIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5S000011 /* DeviceIdentity.swift */; };
-		E5S000002 /* CloudSyncEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5S000012 /* CloudSyncEngine.swift */; };
 		E5S000003 /* SessionForkManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5S000013 /* SessionForkManager.swift */; };
-		E5S000004 /* CloudSyncSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5S000014 /* CloudSyncSettingsView.swift */; };
 		E5S000005 /* CloudKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E5S000015 /* CloudKit.framework */; };
-		E5S000006 /* SyncDirtyScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5S000016 /* SyncDirtyScanner.swift */; };
 		E5SAC0010 /* SubAgentsCollection.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5SAC0020 /* SubAgentsCollection.swift */; };
 		E5SAT0001 /* SubAgentTermination.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5SAT0011 /* SubAgentTermination.swift */; };
 		E5SCH0001 /* ScheduledJobRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5SCH0011 /* ScheduledJobRunner.swift */; };
@@ -587,19 +576,6 @@
 		E5VMSPL014B /* AIChatViewModel+AgentLoop.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5VMSPL014R /* AIChatViewModel+AgentLoop.swift */; };
 		E5VMSPL015B /* AIChatViewModel+ThinkingLevel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5VMSPL015R /* AIChatViewModel+ThinkingLevel.swift */; };
 		E5VMSPL016B /* LLMProviderError.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5VMSPL016R /* LLMProviderError.swift */; };
-		E5W000001 /* PortableRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W000011 /* PortableRecord.swift */; };
-		E5W000002 /* Syncable.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W000012 /* Syncable.swift */; };
-		E5W000003 /* SyncableTypeRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W000013 /* SyncableTypeRegistry.swift */; };
-		E5W000004 /* SyncTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W000014 /* SyncTransport.swift */; };
-		E5W000005 /* LANTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W000015 /* LANTransport.swift */; };
-		E5W000006 /* SyncedTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W000016 /* SyncedTypes.swift */; };
-		E5W000007 /* SyncCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W000017 /* SyncCore.swift */; };
-		E5W000008 /* SyncCoreHydrators.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W000018 /* SyncCoreHydrators.swift */; };
-		E5W000009 /* ICloudSharedZoneTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W000019 /* ICloudSharedZoneTransport.swift */; };
-		E5W00000A /* MigrationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W00001A /* MigrationEngine.swift */; };
-		E5W00000B /* TombstoneManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W00001B /* TombstoneManager.swift */; };
-		E5W00000C /* SyncV2Bootstrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W00001C /* SyncV2Bootstrap.swift */; };
-		E5W00000D /* ChatStoreSyncHydrators.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W00001D /* ChatStoreSyncHydrators.swift */; };
 		E5W000031 /* WebAppShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB00001A /* WebAppShortcut.swift */; };
 		E5W000032 /* WebAppPathResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB00001B /* WebAppPathResolver.swift */; };
 		E5W000033 /* WebAppWebViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB00001C /* WebAppWebViewController.swift */; };
@@ -607,8 +583,6 @@
 		E5W000036 /* WebAppIconCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB00001E /* WebAppIconCache.swift */; };
 		E5W000037 /* WebAppPathClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB00001F /* WebAppPathClassifier.swift */; };
 		E5W000038 /* WebAppAddToHomeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB000020 /* WebAppAddToHomeSheet.swift */; };
-		E5W00003A /* SessionFileChangeTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W00003B /* SessionFileChangeTracker.swift */; };
-		E5W000080 /* ForceSyncHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5W000180 /* ForceSyncHelper.swift */; };
 		E5X000001 /* SwiftMathRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5X000011 /* SwiftMathRenderer.swift */; };
 		E5Y000001 /* MathRenderScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5Y000011 /* MathRenderScheduler.swift */; };
 		E6A000001 /* AntigravityProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6A000011 /* AntigravityProvider.swift */; };
@@ -620,9 +594,6 @@
 		E8A000001 /* OffloadPermissionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8A000011 /* OffloadPermissionManager.swift */; };
 		E8A000002 /* OffloadPermissionDialog.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8A000012 /* OffloadPermissionDialog.swift */; };
 		E8A000003 /* OffloadPermissionSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8A000013 /* OffloadPermissionSettingsView.swift */; };
-		EAB000051 /* SyncMigrationDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB000050 /* SyncMigrationDetailView.swift */; };
-		EAB000071 /* UploadPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB000070 /* UploadPolicy.swift */; };
-		EAB000081 /* CloudSyncSettingsV2View.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB000080 /* CloudSyncSettingsV2View.swift */; };
 		EV5480000000000000000001 /* EnvVarImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = EV5480000000000000000011 /* EnvVarImport.swift */; };
 		EV5480000000000000000002 /* EnvVarImportPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = EV5480000000000000000012 /* EnvVarImportPreview.swift */; };
 		EV5480000000000000000003 /* EnvVarExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = EV5480000000000000000013 /* EnvVarExport.swift */; };
@@ -801,7 +772,6 @@
 		4D41467E5FF4E485232C7C31 /* ShareFeedbackToast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareFeedbackToast.swift; sourceTree = "<group>"; };
 		4D41467F1F57FFF9491F8B15 /* AgentToolSwitchMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentToolSwitchMigration.swift; sourceTree = "<group>"; };
 		4D41467F38394CE82699E142 /* BundleLanguageOverride.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundleLanguageOverride.swift; sourceTree = "<group>"; };
-		4D41467F56C577CFEA20811C /* SyncLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncLogView.swift; sourceTree = "<group>"; };
 		4D41468331940BE003C811C1 /* ScrollMetricsRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollMetricsRecorder.swift; sourceTree = "<group>"; };
 		4D41468A2770311CDD20E012 /* ProtectedDataWaitingNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtectedDataWaitingNotice.swift; sourceTree = "<group>"; };
 		4D41468A7763578887FC5FA9 /* StopConfirmPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StopConfirmPolicy.swift; sourceTree = "<group>"; };
@@ -1096,9 +1066,6 @@
 		E5CSSPL017R /* ChatStoreModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStoreModels.swift; sourceTree = "<group>"; };
 		E5CSSPL018R /* ContentPart+ProviderConversion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ContentPart+ProviderConversion.swift"; sourceTree = "<group>"; };
 		E5CSSPL019R /* RawMessage+Conversion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RawMessage+Conversion.swift"; sourceTree = "<group>"; };
-		E5CSSPL020R /* ChatStore+SyncDirty.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChatStore+SyncDirty.swift"; sourceTree = "<group>"; };
-		E5CSSPL021R /* ChatStore+SyncRemoteSessions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChatStore+SyncRemoteSessions.swift"; sourceTree = "<group>"; };
-		E5CSSPL022R /* ChatStore+SyncRemoteRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChatStore+SyncRemoteRecords.swift"; sourceTree = "<group>"; };
 		E5CSSPL023R /* ChatStore+BackupRestore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChatStore+BackupRestore.swift"; sourceTree = "<group>"; };
 		E5CVSET0000000000000A011 /* SettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSheet.swift; sourceTree = "<group>"; };
 		E5CVSET0000000000000A012 /* AppearanceSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceSettingsView.swift; sourceTree = "<group>"; };
@@ -1235,11 +1202,8 @@
 		E5L100042 /* CalendarOffload.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CalendarOffload.m; sourceTree = "<group>"; };
 		E5L100051 /* LocationOffload.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LocationOffload.h; sourceTree = "<group>"; };
 		E5L100052 /* LocationOffload.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LocationOffload.m; sourceTree = "<group>"; };
-		E5L100061 /* WeatherOffload.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WeatherOffload.h; sourceTree = "<group>"; };
-		E5L100062 /* WeatherOffload.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = WeatherOffload.m; sourceTree = "<group>"; };
 		E5L100071 /* VisionOffload.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VisionOffload.h; sourceTree = "<group>"; };
 		E5L100072 /* VisionOffload.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VisionOffload.m; sourceTree = "<group>"; };
-		E5L100080 /* WeatherOffloadBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherOffloadBridge.swift; sourceTree = "<group>"; };
 		E5VDB2611100000000000001 /* VisionDocumentBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionDocumentBridge.swift; sourceTree = "<group>"; };
 		E5L200010 /* HealthKitOffload.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = HealthKitOffload.h; sourceTree = "<group>"; };
 		E5L200011 /* HealthKitOffload.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = HealthKitOffload.m; sourceTree = "<group>"; };
@@ -1342,15 +1306,10 @@
 		E5QTA06F /* ProviderQuotaSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderQuotaSection.swift; sourceTree = "<group>"; };
 		E5QTA07F /* QuotaPickerHints.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaPickerHints.swift; sourceTree = "<group>"; };
 		E5QTA08F /* QuotaDetailSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaDetailSheet.swift; sourceTree = "<group>"; };
-		E5R000011 /* ICloudBackupManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudBackupManager.swift; sourceTree = "<group>"; };
-		E5R000012 /* ICloudBackupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudBackupView.swift; sourceTree = "<group>"; };
 		E5RSD0011 /* ResourceDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourceDiagnostics.swift; sourceTree = "<group>"; };
 		E5S000011 /* DeviceIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceIdentity.swift; sourceTree = "<group>"; };
-		E5S000012 /* CloudSyncEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncEngine.swift; sourceTree = "<group>"; };
 		E5S000013 /* SessionForkManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionForkManager.swift; sourceTree = "<group>"; };
-		E5S000014 /* CloudSyncSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncSettingsView.swift; sourceTree = "<group>"; };
 		E5S000015 /* CloudKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CloudKit.framework; path = System/Library/Frameworks/CloudKit.framework; sourceTree = SDKROOT; };
-		E5S000016 /* SyncDirtyScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncDirtyScanner.swift; sourceTree = "<group>"; };
 		E5SAC0020 /* SubAgentsCollection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SubAgentsCollection.swift; path = Config/Collections/SubAgentsCollection.swift; sourceTree = "<group>"; };
 		E5SAT0011 /* SubAgentTermination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubAgentTermination.swift; sourceTree = "<group>"; };
 		E5SCH0010 /* ScheduledOffload.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScheduledOffload.h; sourceTree = "<group>"; };
@@ -1466,21 +1425,6 @@
 		E5VMSPL014R /* AIChatViewModel+AgentLoop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AIChatViewModel+AgentLoop.swift"; sourceTree = "<group>"; };
 		E5VMSPL015R /* AIChatViewModel+ThinkingLevel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AIChatViewModel+ThinkingLevel.swift"; sourceTree = "<group>"; };
 		E5VMSPL016R /* LLMProviderError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LLMProviderError.swift; sourceTree = "<group>"; };
-		E5W000011 /* PortableRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortableRecord.swift; sourceTree = "<group>"; };
-		E5W000012 /* Syncable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Syncable.swift; sourceTree = "<group>"; };
-		E5W000013 /* SyncableTypeRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncableTypeRegistry.swift; sourceTree = "<group>"; };
-		E5W000014 /* SyncTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncTransport.swift; sourceTree = "<group>"; };
-		E5W000015 /* LANTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANTransport.swift; sourceTree = "<group>"; };
-		E5W000016 /* SyncedTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncedTypes.swift; sourceTree = "<group>"; };
-		E5W000017 /* SyncCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncCore.swift; sourceTree = "<group>"; };
-		E5W000018 /* SyncCoreHydrators.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncCoreHydrators.swift; sourceTree = "<group>"; };
-		E5W000019 /* ICloudSharedZoneTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudSharedZoneTransport.swift; sourceTree = "<group>"; };
-		E5W00001A /* MigrationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MigrationEngine.swift; sourceTree = "<group>"; };
-		E5W00001B /* TombstoneManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TombstoneManager.swift; sourceTree = "<group>"; };
-		E5W00001C /* SyncV2Bootstrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncV2Bootstrap.swift; sourceTree = "<group>"; };
-		E5W00001D /* ChatStoreSyncHydrators.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStoreSyncHydrators.swift; sourceTree = "<group>"; };
-		E5W00003B /* SessionFileChangeTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionFileChangeTracker.swift; sourceTree = "<group>"; };
-		E5W000180 /* ForceSyncHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForceSyncHelper.swift; sourceTree = "<group>"; };
 		E5X000011 /* SwiftMathRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftMathRenderer.swift; sourceTree = "<group>"; };
 		E5Y000011 /* MathRenderScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MathRenderScheduler.swift; sourceTree = "<group>"; };
 		E6A000011 /* AntigravityProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityProvider.swift; sourceTree = "<group>"; };
@@ -1500,9 +1444,6 @@
 		EAB00001E /* WebAppIconCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAppIconCache.swift; sourceTree = "<group>"; };
 		EAB00001F /* WebAppPathClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAppPathClassifier.swift; sourceTree = "<group>"; };
 		EAB000020 /* WebAppAddToHomeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAppAddToHomeSheet.swift; sourceTree = "<group>"; };
-		EAB000050 /* SyncMigrationDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncMigrationDetailView.swift; sourceTree = "<group>"; };
-		EAB000070 /* UploadPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UploadPolicy.swift; sourceTree = "<group>"; };
-		EAB000080 /* CloudSyncSettingsV2View.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncSettingsV2View.swift; sourceTree = "<group>"; };
 		EF08A43E8045BF444E5F2DF1 /* UserAskCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserAskCore.swift; sourceTree = "<group>"; };
 		EV5480000000000000000011 /* EnvVarImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnvVarImport.swift; sourceTree = "<group>"; };
 		EV5480000000000000000012 /* EnvVarImportPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnvVarImportPreview.swift; sourceTree = "<group>"; };
@@ -2272,9 +2213,6 @@
 				E5L100042 /* CalendarOffload.m */,
 				E5L100051 /* LocationOffload.h */,
 				E5L100052 /* LocationOffload.m */,
-				E5L100061 /* WeatherOffload.h */,
-				E5L100062 /* WeatherOffload.m */,
-				E5L100080 /* WeatherOffloadBridge.swift */,
 				E5VDB2611100000000000001 /* VisionDocumentBridge.swift */,
 				E5L100071 /* VisionOffload.h */,
 				E5L100072 /* VisionOffload.m */,
@@ -2441,8 +2379,6 @@
 		EAB000060 /* Sync */ = {
 			isa = PBXGroup;
 			children = (
-				EAB000050 /* SyncMigrationDetailView.swift */,
-				EAB000080 /* CloudSyncSettingsV2View.swift */,
 			);
 			path = Sync;
 			sourceTree = "<group>";
@@ -2538,9 +2474,6 @@
 				E5CSSPL017R /* ChatStoreModels.swift */,
 				E5CSSPL018R /* ContentPart+ProviderConversion.swift */,
 				E5CSSPL019R /* RawMessage+Conversion.swift */,
-				E5CSSPL020R /* ChatStore+SyncDirty.swift */,
-				E5CSSPL021R /* ChatStore+SyncRemoteSessions.swift */,
-				E5CSSPL022R /* ChatStore+SyncRemoteRecords.swift */,
 				E5CSSPL023R /* ChatStore+BackupRestore.swift */,
 				E5SDS0011 /* SessionDeletionSupport.swift */,
 				BB1000110F700000000000AA /* ContextPolicy.swift */,
@@ -2590,9 +2523,6 @@
 		F1A00013 /* Sync */ = {
 			isa = PBXGroup;
 			children = (
-				E5S000012 /* CloudSyncEngine.swift */,
-				E5R000011 /* ICloudBackupManager.swift */,
-				E5S000016 /* SyncDirtyScanner.swift */,
 				F1A00099 /* V2 */,
 			);
 			path = Sync;
@@ -2667,22 +2597,6 @@
 		F1A00099 /* V2 */ = {
 			isa = PBXGroup;
 			children = (
-				E5W000011 /* PortableRecord.swift */,
-				E5W000012 /* Syncable.swift */,
-				E5W000013 /* SyncableTypeRegistry.swift */,
-				E5W000014 /* SyncTransport.swift */,
-				E5W000015 /* LANTransport.swift */,
-				E5W000016 /* SyncedTypes.swift */,
-				E5W000017 /* SyncCore.swift */,
-				E5W000018 /* SyncCoreHydrators.swift */,
-				E5W000180 /* ForceSyncHelper.swift */,
-				E5W000019 /* ICloudSharedZoneTransport.swift */,
-				E5W00001A /* MigrationEngine.swift */,
-				E5W00001B /* TombstoneManager.swift */,
-				E5W00001C /* SyncV2Bootstrap.swift */,
-				EAB000070 /* UploadPolicy.swift */,
-				E5W00001D /* ChatStoreSyncHydrators.swift */,
-				E5W00003B /* SessionFileChangeTracker.swift */,
 			);
 			path = V2;
 			sourceTree = "<group>";
@@ -2755,7 +2669,6 @@
 			isa = PBXGroup;
 			children = (
 				AA0838A12F3B941A00049557 /* AboutView.swift */,
-				E5S000014 /* CloudSyncSettingsView.swift */,
 				E5G000013 /* EnhancedBackgroundSettingsView.swift */,
 				E5P000012 /* EnvironmentVariablesView.swift */,
 				EV5480000000000000000012 /* EnvVarImportPreview.swift */,
@@ -2792,7 +2705,6 @@
 				E5LOCK102 /* FaceIDProtectionSettingsView.swift */,
 				E5LOCK103 /* AppLockOverlay.swift */,
 				4D41468A2770311CDD20E012 /* ProtectedDataWaitingNotice.swift */,
-				4D41467F56C577CFEA20811C /* SyncLogView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -2851,7 +2763,6 @@
 		F1V00015 /* Backup */ = {
 			isa = PBXGroup;
 			children = (
-				E5R000012 /* ICloudBackupView.swift */,
 			);
 			path = Backup;
 			sourceTree = "<group>";
@@ -3439,9 +3350,6 @@
 				E5F200006 /* ModelSelectionEntity.swift in Sources */,
 				E5T000004 /* OpenSessionIntent.swift in Sources */,
 				E5W000031 /* WebAppShortcut.swift in Sources */,
-				EAB000051 /* SyncMigrationDetailView.swift in Sources */,
-				EAB000071 /* UploadPolicy.swift in Sources */,
-				EAB000081 /* CloudSyncSettingsV2View.swift in Sources */,
 				E5W000032 /* WebAppPathResolver.swift in Sources */,
 				E5W000033 /* WebAppWebViewController.swift in Sources */,
 				E5W000035 /* WebAppHtmlMetadata.swift in Sources */,
@@ -3491,9 +3399,6 @@
 				E5CSSPL017B /* ChatStoreModels.swift in Sources */,
 				E5CSSPL018B /* ContentPart+ProviderConversion.swift in Sources */,
 				E5CSSPL019B /* RawMessage+Conversion.swift in Sources */,
-				E5CSSPL020B /* ChatStore+SyncDirty.swift in Sources */,
-				E5CSSPL021B /* ChatStore+SyncRemoteSessions.swift in Sources */,
-				E5CSSPL022B /* ChatStore+SyncRemoteRecords.swift in Sources */,
 				E5CSSPL023B /* ChatStore+BackupRestore.swift in Sources */,
 				E5SDS0001 /* SessionDeletionSupport.swift in Sources */,
 				E5FMI0001 /* FileMentionIndex.swift in Sources */,
@@ -3516,9 +3421,7 @@
 				E5L100003 /* OpenOffload.m in Sources */,
 				E5L100004 /* CalendarOffload.m in Sources */,
 				E5L100005 /* LocationOffload.m in Sources */,
-				E5L100006 /* WeatherOffload.m in Sources */,
 				E5L100007 /* VisionOffload.m in Sources */,
-				E5L100008 /* WeatherOffloadBridge.swift in Sources */,
 				E5VDB2611100000000000002 /* VisionDocumentBridge.swift in Sources */,
 				E5L200012 /* HealthKitOffload.m in Sources */,
 				E5L200032 /* PhotosOffload.m in Sources */,
@@ -3723,14 +3626,8 @@
 				LOC00001 /* AppLocalization.swift in Sources */,
 				F1S00012 /* ChatSessionIdEnvironment.swift in Sources */,
 				E5Q000004 /* FontSettings.swift in Sources */,
-				E5R000001 /* ICloudBackupManager.swift in Sources */,
-				E5R000002 /* ICloudBackupView.swift in Sources */,
 				E5S000001 /* DeviceIdentity.swift in Sources */,
-				E5S000002 /* CloudSyncEngine.swift in Sources */,
 				E5S000003 /* SessionForkManager.swift in Sources */,
-				E5S000004 /* CloudSyncSettingsView.swift in Sources */,
-				E5S000006 /* SyncDirtyScanner.swift in Sources */,
-				E5W000001 /* PortableRecord.swift in Sources */,
 				BKP000101 /* BackupFormat.swift in Sources */,
 				BKP000119 /* BackupRestoreJournal.swift in Sources */,
 				BKP000118 /* BackupSecretsImporter.swift in Sources */,
@@ -3771,20 +3668,6 @@
 				BKP000105 /* BackupExporter.swift in Sources */,
 				BKP000102 /* BackupBlobStore.swift in Sources */,
 				BKP000103 /* BackupJSONLWriter.swift in Sources */,
-				E5W000002 /* Syncable.swift in Sources */,
-				E5W000003 /* SyncableTypeRegistry.swift in Sources */,
-				E5W000004 /* SyncTransport.swift in Sources */,
-				E5W000005 /* LANTransport.swift in Sources */,
-				E5W000006 /* SyncedTypes.swift in Sources */,
-				E5W000007 /* SyncCore.swift in Sources */,
-				E5W000008 /* SyncCoreHydrators.swift in Sources */,
-				E5W000080 /* ForceSyncHelper.swift in Sources */,
-				E5W000009 /* ICloudSharedZoneTransport.swift in Sources */,
-				E5W00000A /* MigrationEngine.swift in Sources */,
-				E5W00000B /* TombstoneManager.swift in Sources */,
-				E5W00000C /* SyncV2Bootstrap.swift in Sources */,
-				E5W00000D /* ChatStoreSyncHydrators.swift in Sources */,
-				E5W00003A /* SessionFileChangeTracker.swift in Sources */,
 				E8A000001 /* OffloadPermissionManager.swift in Sources */,
 				E8A000002 /* OffloadPermissionDialog.swift in Sources */,
 				E8A000003 /* OffloadPermissionSettingsView.swift in Sources */,
@@ -3845,7 +3728,6 @@
 				4D41423B61E0248D19453D00 /* ContainerDnsSettingsView.swift in Sources */,
 				4D41428092FEB9CF08224E99 /* ConfigReadableDivider.swift in Sources */,
 				4D41429877F8ABAA18CCBF46 /* ProtectedDataWaitingNotice.swift in Sources */,
-				4D4142B35E4716C7875A02E1 /* SyncLogView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

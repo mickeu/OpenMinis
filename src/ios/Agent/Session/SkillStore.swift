@@ -546,7 +546,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             let bundledFiles = collectRelativePaths(in: skillDir)  // excludes SKILL.md
             if !bundledFiles.isEmpty {
                 AppLogger(category: "SkillSync").info("[MIGRATE] '\(skill.name)' has \(bundledFiles.count) bundled files — marking dirty for re-sync")
-                Task { await ChatStore.shared.markDirty(recordType: "Skill", recordId: skill.id) }
                 count += 1
             }
         }
@@ -787,7 +786,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
 
         // Mark dirty for iCloud sync only if content changed
         if contentChanged {
-            Task { await ChatStore.shared.markDirty(recordType: "Skill", recordId: id) }
         }
 
         return skill
@@ -957,7 +955,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
                                                version: self.skills[idx].version, updatedAt: self.skills[idx].updatedAt)
                     }
                 }
-                await ChatStore.shared.markDirty(recordType: "Skill", recordId: skill.id)
                 if !outcome.isComplete {
                     AppLogger(category: "SkillStore").warning(
                         "[siblings] importFromGitHub partial for \(skill.id): \(outcome.reason ?? "\(outcome.filesFailed) file(s) failed")"
@@ -1003,7 +1000,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             dbUpdateSkillMeta(id: skill.id, name: skills[idx].name, description: skills[idx].description,
                               version: skills[idx].version, updatedAt: skills[idx].updatedAt)
         }
-        Task { await ChatStore.shared.markDirty(recordType: "Skill", recordId: skill.id) }
 
         if !outcome.isComplete {
             let reason = outcome.reason ?? "\(outcome.filesFailed) sibling file(s) failed to download"
@@ -1072,7 +1068,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
                 dbUpdateSkillMeta(id: skill.id, name: skills[idx].name, description: skills[idx].description,
                                   version: skills[idx].version, updatedAt: skills[idx].updatedAt)
             }
-            Task { await ChatStore.shared.markDirty(recordType: "Skill", recordId: skill.id) }
         }
 
         return skill
@@ -1097,7 +1092,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
                           version: parsed.version, updatedAt: now)
         syncToRootfs(skill: skills[idx], content: newContent)
 
-        Task { await ChatStore.shared.markDirty(recordType: "Skill", recordId: skillId) }
     }
 
     /// Rename a skill (updates in-memory, DB, and SKILL.md frontmatter on disk).
@@ -1126,7 +1120,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             }
         }
 
-        Task { await ChatStore.shared.markDirty(recordType: "Skill", recordId: skillId) }
     }
 
     /// Re-read SKILL.md from disk and update metadata (name, description, version, body).
@@ -1165,7 +1158,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             dbUpdateSkillMeta(id: skillId, name: resolvedName, description: resolvedDescription,
                               version: resolvedVersion, updatedAt: now)
             syncToRootfs(skill: skills[idx], content: content)
-            Task { await ChatStore.shared.markDirty(recordType: "Skill", recordId: skillId) }
         }
     }
 
@@ -1176,7 +1168,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
     /// the sync queue.
     func forceMarkDirty(_ skillId: String) {
         guard skills.contains(where: { $0.id == skillId }) else { return }
-        Task { await ChatStore.shared.markDirty(recordType: "Skill", recordId: skillId) }
     }
 
     /// [T-ios-shell-created-skill-not-syncing] Reconcile a skill directory that
@@ -1226,7 +1217,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         syncToRootfs(skill: skill, content: content)
         skills.append(skill)
         // The whole point: enter the upload queue so this reaches CloudKit.
-        Task { await ChatStore.shared.markDirty(recordType: "Skill", recordId: id) }
         AppLogger(category: "SkillSync").info("[Reconcile] ingested orphan shell-created skill id=\(id) → markDirty for upload")
         return true
     }
@@ -1311,7 +1301,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
                 dbUpdateSkillMeta(id: skillId, name: skills[idx].name, description: skills[idx].description,
                                   version: skills[idx].version, updatedAt: skills[idx].updatedAt)
             }
-            Task { await ChatStore.shared.markDirty(recordType: "Skill", recordId: skillId) }
         }
     }
 
@@ -1333,9 +1322,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         // re-pushed the skill the peer still had). markDirty op=delete
         // routes through ChatStoreSyncHydrators.applySkillDeletion on
         // the receiver.
-        Task { await ChatStore.shared.markDirty(
-            recordType: "Skill", recordId: skillId, operation: "delete"
-        ) }
     }
 
     /// Hard-delete a skill locally without re-queueing a cloud delete.
@@ -1359,9 +1345,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         dbSetEnabled(skillId: skillId, enabled: enabled)
         // Enable/disable is part of the skill's syncable state — peer
         // devices won't see the toggle otherwise.
-        Task { await ChatStore.shared.markDirty(
-            recordType: "Skill", recordId: skillId
-        ) }
     }
 
     // MARK: - Session Overrides
@@ -1629,18 +1612,12 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         // Net new skills (likely "agent wrote SKILL.md to a fresh dir").
         let added = currentIds.subtracting(previousIds)
         for id in added {
-            Task { await ChatStore.shared.markDirty(
-                recordType: "Skill", recordId: id, operation: "upsert"
-            ) }
             syncLog.info("[SkillSync] fakefs rescan → markDirty upsert (new): id=\(id.prefix(8))")
         }
 
         // Removed skills (agent rm -rf'd the dir).
         let removed = previousIds.subtracting(currentIds)
         for id in removed {
-            Task { await ChatStore.shared.markDirty(
-                recordType: "Skill", recordId: id, operation: "delete"
-            ) }
             syncLog.info("[SkillSync] fakefs rescan → markDirty delete (gone): id=\(id.prefix(8))")
         }
 
@@ -1666,9 +1643,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
                     version: skill.version,
                     updatedAt: latest
                 )
-                Task { await ChatStore.shared.markDirty(
-                    recordType: "Skill", recordId: skill.id, operation: "upsert"
-                ) }
                 syncLog.info("[SkillSync] fakefs rescan → markDirty upsert (mtime newer): id=\(skill.id.prefix(8)) prev=\(prev) latest=\(latest)")
             }
         }

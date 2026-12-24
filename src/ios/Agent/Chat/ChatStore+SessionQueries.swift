@@ -512,7 +512,6 @@ extension ChatStore {
             sqlite3_step(stmt)
         }
         sqlite3_finalize(stmt)
-        markDirty(recordType: "Session", recordId: id)
         NotificationCenter.default.post(name: .sessionDidUpdate, object: id)
     }
 
@@ -533,7 +532,6 @@ extension ChatStore {
             sqlite3_step(stmt)
         }
         sqlite3_finalize(stmt)
-        markDirty(recordType: "Session", recordId: id)
         NotificationCenter.default.post(name: .sessionDidUpdate, object: id)
     }
 
@@ -583,7 +581,6 @@ extension ChatStore {
             sqlite3_step(stmt)
         }
         sqlite3_finalize(stmt)
-        markDirty(recordType: "Session", recordId: id)
         return newPinned
     }
 }

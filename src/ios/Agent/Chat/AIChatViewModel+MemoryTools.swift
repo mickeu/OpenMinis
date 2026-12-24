@@ -112,7 +112,6 @@ extension AIChatViewModel {
         // even across a midnight boundary.
         let dateStrForSync = (fileName as NSString).deletingPathExtension
         Task { @MainActor in
-            await ChatStore.shared.markDirty(recordType: "MemoryDailyV2", recordId: dateStrForSync)
         }
         NotificationCenter.default.post(name: .memoryFilesDidChange, object: nil)
 

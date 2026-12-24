@@ -470,26 +470,6 @@ extension ChatStore {
         return out
     }
 
-    /// Query sync_devices table and check UserDefaults to find which remote devices have sync enabled.
-    private func enabledRemoteDeviceIdsFromDefaults() -> Set<String> {
-        let selfDeviceId = syncZoneName.replacingOccurrences(of: "device-", with: "")
-        var ids = Set<String>()
-        let sql = "SELECT device_id FROM sync_devices WHERE device_id != ?"
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_text(stmt, 1, (selfDeviceId as NSString).utf8String, -1, nil)
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let deviceId = String(cString: sqlite3_column_text(stmt, 0))
-                if UserDefaults.standard.bool(forKey: "cloudSync.device.\(deviceId).enabled") {
-                    ids.insert(deviceId)
-                }
-            }
-        }
-        sqlite3_finalize(stmt)
-        return ids
-    }
-
-
     /// Ordered, pre-compiled markdown-stripping regexes for session previews.
     ///
     /// Previously these ran as a chain of `String.replacingOccurrences(of:…,

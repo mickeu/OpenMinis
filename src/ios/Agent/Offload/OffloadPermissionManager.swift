@@ -141,7 +141,6 @@ final class OffloadPermissionManager: ObservableObject {
         .init(name: "apple-alarm", displayLabel: "Alarm", description: "", category: .system, showInSettings: false),
         .init(name: "apple-open", displayLabel: "Open URL", description: "", category: .system, showInSettings: false),
         .init(name: "apple-maps", displayLabel: "Maps", description: "", category: .system, showInSettings: false),
-        .init(name: "apple-weather", displayLabel: "Weather", description: "", category: .system, showInSettings: false),
         .init(name: "apple-nlp", displayLabel: "NLP", description: "", category: .system, showInSettings: false),
         .init(name: "apple-vision", displayLabel: "Vision", description: "", category: .system, showInSettings: false),
     ]

@@ -119,10 +119,6 @@ extension ContentView {
                         selectedSessionId = dup.id
                     }
                 }
-            case .forceSync(let sid):
-                runForceSyncOnSelection(singleSession: sid)
-            case .forcePull(let sid):
-                runForcePullOnSession(sid)
             case .select(let sid):
                 isSelecting = true
                 selectedIds = [sid]

@@ -60,7 +60,6 @@ extension ChatStore {
             sqlite3_step(stmt)
         }
         sqlite3_finalize(stmt)
-        markDirty(recordType: "CompactMarker", recordId: marker.id)
     }
 
     /// Rewrite an existing compact marker in place (same id). Used by Phase 2.5
@@ -270,7 +269,6 @@ extension ChatStore {
     /// actually deleted.
     @discardableResult
     func deleteCompactMarker(id: String) -> Bool {
-        markDirty(recordType: "CompactMarker", recordId: id, operation: "delete")
         return deleteLocalCompactMarker(id: id)
     }
 
@@ -303,7 +301,6 @@ extension ChatStore {
             sqlite3_bind_text(selStmt, 1, (sessionId as NSString).utf8String, -1, nil)
             while sqlite3_step(selStmt) == SQLITE_ROW {
                 let cmId = String(cString: sqlite3_column_text(selStmt, 0))
-                markDirty(recordType: "CompactMarker", recordId: cmId, operation: "delete")
             }
         }
         sqlite3_finalize(selStmt)

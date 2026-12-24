@@ -125,14 +125,6 @@ struct BridgedAssistantBlockV3: View {
                             Label(AppLocalized("Search in Chat"), systemImage: "magnifyingglass")
                         }
                     }
-                    if let onForceSync = bridge.onForceSync {
-                        Divider()
-                        Button {
-                            onForceSync()
-                        } label: {
-                            Label(AppLocalized("Force Sync"), systemImage: "arrow.triangle.2.circlepath.icloud")
-                        }
-                    }
                     // [T-thinking-autoexpand-toggle-longpress] A thinking block's
                     // long-press switches "Expand Thinking While Streaming".
                     // Added to this cell's menu rather than a nested one inside

@@ -76,7 +76,6 @@ enum ToolSheet: String, Identifiable {
     case rootfsManagement
     case browser
     case browserManagement
-    case syncMigrationDetail
     var id: String { rawValue }
 }
 
@@ -281,44 +280,6 @@ struct ContentView: View {
     /// Soul name shown as the sidebar title. Sourced from SOUL.md, falls
     /// back to "Minis". Refreshed whenever SoulStore posts .soulMdChanged.
     @State var soulName: String = SoulDiag.nameForUI("ContentView.init")
-    /// Subtitle state shown under the "Minis" sidebar title. nil hides the
-    /// row; otherwise it renders as small capsules per type or a single
-    /// status string. Refreshed by a 5s timer.
-    @State var migrationSubtitle: SyncSubtitleState?
-
-    enum SyncSubtitleState: Equatable {
-        case paused
-        case migrating(percent: Int, byType: [(label: String, count: Int)])
-        case syncing(byType: [(label: String, count: Int)])
-        case upToDate
-        /// Engine is not running yet (boot delay / transport still
-        /// connecting / coming back from background). Title shows a
-        /// neutral 'waiting' icon — not an error.
-        case waiting
-
-        static func == (a: SyncSubtitleState, b: SyncSubtitleState) -> Bool {
-            switch (a, b) {
-            case (.paused, .paused): return true
-            case (.upToDate, .upToDate): return true
-            case (.waiting, .waiting): return true
-            case (.migrating(let p1, let t1), .migrating(let p2, let t2)):
-                return p1 == p2 && t1.map { $0.label + "\($0.count)" } == t2.map { $0.label + "\($0.count)" }
-            case (.syncing(let t1), .syncing(let t2)):
-                return t1.map { $0.label + "\($0.count)" } == t2.map { $0.label + "\($0.count)" }
-            default: return false
-            }
-        }
-    }
-    // [T-ios-migration-timer-sessionlist-uaf-crash] The migration-subtitle
-    // refresh cadence used to be a process-lived `Timer.publish(every:5).autoconnect()`
-    // subscribed via `.onReceive` on the sidebar Group (see sessionList). A
-    // process-lived Combine publisher whose sink attribute AttributeGraph rebuilds
-    // on every body transaction is a use-after-free hazard: a 5s tick delivered into
-    // the sink while the graph tears down/rebuilds that attribute releases a dangling
-    // sink closure (crash below). Replaced with a `.task`-driven async loop whose
-    // lifetime SwiftUI owns and cancels deterministically — no graph-bound publisher.
-    // See migrationSubtitleRefreshInterval / migrationSubtitleLoop.
-    @State var remoteDeviceSessions: [(device: SyncDevice, sessions: [ChatSession])] = []
     // showSettings consolidated into activeToolSheet (.settings)
     @State var showTerminal = false
     @State var showAlarmList = false
@@ -405,23 +366,12 @@ struct ContentView: View {
     @AppStorage("launchScreen") private var launchScreen: Int = 0
     /// FAB position preference: false = right (default), true = left.
     @AppStorage("fabOnLeft") var fabOnLeft = false
-    /// Mirror of `SyncV2Bootstrap.isEnabled` so SwiftUI re-evaluates
-    /// the iCloud-gated menu entries (per-session Force Sync / Force
-    /// Pull and the multi-select Force Sync) the moment the user
-    /// flips the toggle in Settings — without this, calling the
-    /// static getter inline would only re-read on the next unrelated
-    /// state change. `SyncV2Bootstrap.setEnabled` writes the same key.
-    @AppStorage("cloudSync.v2.enabled") var iCloudSyncEnabled: Bool = false
     /// Current drag offset of the FAB (reset to 0 on drop).
     @State var fabDragOffset: CGFloat = 0
 
     // Multi-select
     @State var isSelecting = false
     @State var selectedIds: Set<String> = []
-    /// Transient banner shown after a Force Sync action runs against
-    /// a selection. Cleared after a few seconds via DispatchQueue.
-    @State var forceSyncToast: String? = nil
-    @State var forceSyncInFlight = false
     @State var scrollToId: String?
     @State var showDeleteConfirm = false
     @State var isComputingDelete = false
@@ -646,16 +596,6 @@ struct ContentView: View {
                     stackLayout
                 }
             }
-            .overlay(alignment: .top) {
-                if let toast = forceSyncToast {
-                    UserAskBannerYield {
-                        ForceSyncToastBanner(text: toast)
-                    }
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                    .padding(.top, 8)
-                }
-            }
-            .animation(.easeInOut(duration: 0.25), value: forceSyncToast)
             // [FIX-261019-30] A proxy / Tailscale that keeps failing.
             .overlay(alignment: .top) { UserAskBannerYield { NetworkAlertBanner() } }
             // [FEAT-261030-08] A user_ask waiting in a chat not on screen.
@@ -905,15 +845,6 @@ struct ContentView: View {
             case .browserManagement:
                 NavigationStack {
                     BrowserManagementView(pool: browserPool)
-                }
-            case .syncMigrationDetail:
-                NavigationStack {
-                    SyncMigrationDetailView()
-                        .toolbar {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                Button("Done") { activeToolSheet = nil }
-                            }
-                        }
                 }
             }
         }
@@ -1211,7 +1142,6 @@ struct ContentView: View {
             }
             didInitialLoad = true
             fetchAlarmsIfNeeded()
-            await refreshRemoteDeviceSessions()
         }
         .onReceive(NotificationCenter.default.publisher(for: .cloudSyncDidFetchChanges)) { _ in
             // [T-ios-state-publish-offmain-crash] cloud-sync fetch fires off-main;
@@ -1539,15 +1469,6 @@ struct ContentView: View {
                     // foreground-transition tick.
                     flushPendingBackgroundNavigation()
                     fetchAlarmsIfNeeded()
-                    if #available(iOS 17.0, *) {
-                        SyncCore.shared.isAppInBackground = false
-                        // [T-icloud-migration-keeps-going] A migration that
-                        // suspended (no progress for a window, or left
-                        // suspended by an older build) picks up again on
-                        // foreground instead of waiting for a cold launch.
-                        // No-op unless suspended and idle.
-                        Task { await MigrationEngine.shared.resumeIfSuspended(trigger: "foreground") }
-                    }
                     #if DEBUG
                     IdleTimerLease.set(.debugMenu, held: keepScreenAwake, reason: "active")
                     #endif
@@ -1566,10 +1487,6 @@ struct ContentView: View {
                             to: nil, from: nil, for: nil)
                     }
                 }
-            } else {
-                if #available(iOS 17.0, *) {
-                    SyncCore.shared.isAppInBackground = (phase != .active)
-                }
             }
         }
     }
@@ -1581,7 +1498,6 @@ struct ContentView: View {
     // when ContentView was a single file.
 
     // Used by ContentView+RemoteSessions.swift.
-    let syncLog = AppLogger(category: "RemoteSync")
 
     // Used by ContentView+EmptyState.swift.
     @StateObject var providerStore = ProviderConfigStore.shared

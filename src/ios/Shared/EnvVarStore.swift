@@ -238,11 +238,6 @@ final class EnvVarStore: ObservableObject {
             guard let self else { return }
             await MainActor.run {
                 self.markAllEntriesDirty()
-                Task { await ChatStore.shared.markDirty(
-                    recordType: "EnvVar",
-                    recordId: "env-vars",
-                    operation: "delete"
-                ) }
                 UserDefaults.standard.set(true, forKey: Self.legacyCleanupKey)
                 logger.info("[EnvVarStore] legacy EnvVarV2 cleanup scheduled (\(self.entries.count) entries re-emitted as EnvVarItem)")
             }
@@ -304,20 +299,10 @@ final class EnvVarStore: ObservableObject {
     /// passes the entry's UUID (EnvVarEntry.id), which is also the
     /// EnvVarItem record's recordName.
     fileprivate func markEntryDirty(entryId: String, operation: String = "upsert") {
-        Task { await ChatStore.shared.markDirty(
-            recordType: "EnvVarItem",
-            recordId: entryId,
-            operation: operation
-        ) }
     }
 
     /// [T-envvar-disable] Queue the variable's EnvVarStateItem record.
     fileprivate func markStateDirty(entryId: String, operation: String = "upsert") {
-        Task { await ChatStore.shared.markDirty(
-            recordType: "EnvVarStateItem",
-            recordId: entryId,
-            operation: operation
-        ) }
     }
 
     /// Re-emit per-key markDirty for every current entry. Used by

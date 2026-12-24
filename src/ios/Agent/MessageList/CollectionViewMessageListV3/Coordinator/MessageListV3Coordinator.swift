@@ -43,7 +43,6 @@ extension CollectionViewMessageListV3 {
         var onStop: (() -> Void)?
         var onCompact: ((UUID) -> Void)?
         var onRevertCompact: (() -> Void)?
-        var onForceSync: (() -> Void)?
         var onShareMessages: ((UUID) -> Void)?
         var maxContentWidth: CGFloat = 0
         var lastInputFocused: Bool = false

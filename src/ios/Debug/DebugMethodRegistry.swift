@@ -1010,46 +1010,6 @@ enum DebugMethodRegistry {
             returns: "{cleared: int}",
             example: [:]
         ),
-        // Sync v2 diagnostics
-        MethodSpec(
-            name: "debug.sync.transports",
-            description: "List currently registered v2 SyncTransports + capabilities.",
-            params: [],
-            returns: "{isRunning, transports:[{name,capabilities,isLan}], lanImplemented, registeredRecordTypes}",
-            example: [:]
-        ),
-        MethodSpec(
-            name: "debug.sync.tombstones",
-            description: "Sessions that have been remote-deleted but kept locally (soft-delete).",
-            params: [
-                ParamSpec(name: "sessionId", type: "string", required: false, default: nil, description: "Check a single session id; otherwise returns all."),
-            ],
-            returns: "{count, sessionIds} or {sessionId, tombstoned}",
-            example: [:]
-        ),
-        MethodSpec(
-            name: "debug.sync.dirtyByType",
-            description: "Snapshot of the dirty record queue grouped by record type.",
-            params: [],
-            returns: "{total, byType}",
-            example: [:]
-        ),
-        MethodSpec(
-            name: "debug.sync.providerV3.status",
-            description: "Report Provider Sync v3 (per-record SQLite-backed) state: feature flag, migration completion, db open status, per-table row counts. Used to verify the v3 surface is the authoritative inbound path after a build upgrade.",
-            params: [],
-            returns: "{enabled, migrationCompleted, dbOpen, counts:{instances, entries, groups}}",
-            example: [:]
-        ),
-        MethodSpec(
-            name: "debug.sync.providerV3.setEnabled",
-            description: "Kill-switch for Provider Sync v3. Off resumes V2-merge inbound + stops the V3-inbound-merge path (V3 outbound dirty rows already in the queue still drain on next send, harmlessly). Use to revert v3 in the field without a code change. Takes effect immediately for inbound.",
-            params: [
-                ParamSpec(name: "enabled", type: "bool", required: true, default: nil, description: "true = v3 is authoritative for inbound, v2 inbound silently dropped; false = v3 dormant, v2 inbound merged normally."),
-            ],
-            returns: "{enabled}",
-            example: ["enabled": false]
-        ),
         // MARK: Env vars
         MethodSpec(
             name: "debug.envvar.list",

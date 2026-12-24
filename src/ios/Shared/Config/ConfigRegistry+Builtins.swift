@@ -20,7 +20,6 @@ extension ConfigRegistry {
         registerLogs(into: r)
         registerProviderCollections(into: r)
         registerDefaults(into: r)
-        registerSync(into: r)
         registerRootfsMirror(into: r)
         registerNetwork(into: r)
         registerNetworkRouting(into: r)   // Agent/Network/NetworkConfigFields.swift
@@ -908,175 +907,6 @@ extension ConfigRegistry {
         ))
     }
 
-    // MARK: iCloud sync
-
-    /// [FIX-261107-24] `sync.enabled` reader: true when any engine is enabled.
-    /// v1 only counts when MinisApp would actually boot it (`!shouldPauseV1`).
-    @MainActor
-    private static func syncAnyEngineEnabled() -> Bool {
-        let v1On = UserDefaults.standard.bool(forKey: "cloudSync.enabled")
-        guard #available(iOS 17.0, *) else { return v1On }
-        if SyncV2Bootstrap.isEnabled { return true }
-        return v1On && !SyncV2Bootstrap.shouldPauseV1()
-    }
-
-    /// True when the v2 engine is the one actually running on this device.
-    ///
-    /// [GH#101] Not simply `SyncV2Bootstrap.isEnabled`: `shouldPauseV1()`
-    /// deliberately keeps v1 alive when a v2 migration has FAILED, so a user in
-    /// that state is really running v1 and must not be shown v2's flags. This
-    /// mirrors the exact condition MinisApp uses to decide which engine to boot.
-    @MainActor
-    private static func syncV2Live() -> Bool {
-        guard #available(iOS 17.0, *) else { return false }
-        return SyncV2Bootstrap.isEnabled && SyncV2Bootstrap.shouldPauseV1()
-    }
-
-    /// Stable `sync.<suffix>` path for an upload category.
-    ///
-    /// [GH#101] Deliberately NOT `category.rawValue`: the pre-existing field
-    /// paths (`sync.sessions`, `sync.files`, `sync.environments`) are already
-    /// documented and used by agents, so they are preserved rather than renamed
-    /// to the raw case names (`chatSessions`, `sessionFiles`, `envVars`). New
-    /// categories fall through to the raw value, which is why `.memory` becomes
-    /// `sync.memory` for free.
-    private static func syncFieldSuffix(for category: UploadPolicy.Category) -> String {
-        switch category {
-        case .chatSessions: return "sessions"
-        case .sessionFiles: return "files"
-        case .skills:       return "skills"
-        case .providers:    return "providers"
-        case .envVars:      return "environments"
-        case .memory:       return "memory"
-        }
-    }
-
-    @MainActor
-    private static func registerSync(into r: ConfigRegistry) {
-        // The whole sync stack (CloudSyncEngine V2 + its Settings entry) is
-        // iOS 17+ — ContentView doesn't even show the iCloud Sync row on
-        // iOS 16. Register the same paths as UnavailableField stubs there so
-        // minis-config answers with a clear feature_unavailable instead of
-        // silently flipping cloudSync.* UserDefaults keys no engine will
-        // ever read — or worse, keys a later OS upgrade would suddenly honor
-        // without the user ever having seen a sync consent surface.
-        var syncFields: [ConfigField] = []
-        func reg(_ field: ConfigField) { syncFields.append(field) }
-
-        // [GH#101] These fields USED to read/write the v1 `cloudSync.*`
-        // UserDefaults keys while the Settings UI and the engine that actually
-        // runs (SyncCore/v2) use `cloudSync.v2.*`. The two sets diverge
-        // permanently after `SyncV2Bootstrap.isEnabled` inherits v1 once, so
-        // `minis-config get sync.enabled` could report `false` while the UI
-        // showed "ON / Running" — and, worse, `set sync.files false` wrote a key
-        // no running engine reads and still reported success. Both sides were
-        // "current"; they described different subsystems.
-        //
-        // The fields now mirror whichever engine is actually live. v1 is NOT
-        // dead code: MinisApp starts it when v2 is off, and `shouldPauseV1()`
-        // deliberately lets it keep running when a v2 migration has failed, so
-        // reading v2 unconditionally would misreport state for those users.
-        //
-        // [FIX-261107-24] The WRITER no longer branches on `syncV2Live`. That
-        // predicate is false whenever v2 is off, so once anything had left
-        // `cloudSync.v2.enabled=false`, `set sync.enabled true` re-enabled the
-        // legacy v1 engine instead (TEST-261107-03: v1 ran for ten minutes and
-        // wrote v1 records) and config could never turn v2 back on. The writer
-        // now calls the same function as the Settings toggle
-        // (SyncV2Bootstrap.applyMasterSwitch), which on `false` also stops v1
-        // if it is the one running, so "off" means off for whichever engine
-        // is live.
-        reg(ClosureField(
-            path: "sync.enabled",
-            displayName: "iCloud sync enabled",
-            description: "Master switch for iCloud sync. Setting it behaves exactly like the Settings toggle (true enables the current sync engine; false stops whichever engine is running). Reads true when any engine is enabled: v2, or the legacy v1 engine where it still runs.",
-            valueSchema: .bool,
-            risk: .sensitive, revertable: true,
-            readable: ConfigReadable(.bool()),
-            reader: {
-                .bool(syncAnyEngineEnabled())
-            },
-            writer: { v in
-                guard case .bool(let on) = v else { throw ConfigError.typeMismatch(expected: "bool") }
-                if #available(iOS 17.0, *) {
-                    SyncV2Bootstrap.applyMasterSwitch(on)
-                    return
-                }
-                // Pre-iOS 17 never reaches here: the whole sync block registers
-                // as UnavailableField below. Kept total for exhaustiveness.
-                UserDefaults.standard.set(on, forKey: "cloudSync.enabled")
-            }
-        ))
-
-        // Per-category upload switches, DERIVED from UploadPolicy.Category
-        // rather than hand-listed. The previous hand-written set was modelled on
-        // v1's categories and silently missed `.memory` (the "Memory Files"
-        // toggle visible in Settings had no CLI field at all — GH#101.2).
-        // Deriving means a future category cannot drift out of the CLI again;
-        // same pattern as registerRootfsMirror below.
-        for category in UploadPolicy.Category.allCases {
-            reg(ClosureField(
-                path: "sync.\(syncFieldSuffix(for: category))",
-                displayName: "Sync \(category.displayName.lowercased())",
-                description: "Include \(category.displayName) in iCloud sync uploads. Turning this off stops NEW uploads; records already in iCloud are not pulled back.",
-                valueSchema: .bool,
-                risk: .normal, revertable: true,
-                readable: ConfigReadable(.bool(), label: syncLabels[syncFieldSuffix(for: category)]),
-                reader: { .bool(UploadPolicy.isEnabled(category)) },
-                writer: { v in
-                    guard case .bool(let on) = v else { throw ConfigError.typeMismatch(expected: "bool") }
-                    UploadPolicy.setEnabled(category, on)
-                }
-            ))
-        }
-
-        reg(ClosureField(
-            path: "sync.maxFileSize",
-            displayName: "Max sync file size (bytes)",
-            description: "Files larger than this are skipped during iCloud sync.",
-            valueSchema: .int(min: 0, max: 100_000_000),
-            risk: .normal, revertable: true,
-            readable: ConfigReadable(.number(.bytes)),
-            reader: { .int(UploadPolicy.maxFileSizeBytes) },
-            writer: { v in
-                guard case .int(let n) = v else { throw ConfigError.typeMismatch(expected: "int") }
-                UploadPolicy.maxFileSizeBytes = n
-            }
-        ))
-
-        // Read-only view of the live engine, so an agent asking "is it safe to
-        // re-enable sync / will my local delete propagate?" can distinguish
-        // "switch is on" from "engine is actually running". The toggle's own
-        // footer says it takes effect on next launch, so these genuinely differ.
-        reg(ReadOnlyField(
-            path: "sync.status",
-            displayName: "iCloud sync status",
-            description: "Live engine state: running, stopped, or disabled. Read-only.",
-            valueSchema: .string(maxLength: 64),
-            reader: {
-                if #available(iOS 17.0, *), syncV2Live() {
-                    return .string(SyncCore.shared.isRunning ? "running" : "stopped")
-                }
-                let v1On = UserDefaults.standard.bool(forKey: "cloudSync.enabled")
-                return .string(v1On ? "running_v1" : "disabled")
-            }
-        ))
-        reg(ReadOnlyField(
-            path: "sync.engine",
-            displayName: "Active sync engine",
-            description: "Which sync implementation is live on this device: v2 or v1. Read-only.",
-            valueSchema: .string(maxLength: 16),
-            reader: { .string(syncV2Live() ? "v2" : "v1") }
-        ))
-
-        if #available(iOS 17.0, *) {
-            syncFields.forEach { r.register($0) }
-        } else {
-            let reason = "iCloud Sync requires iOS 17 or later and is unavailable on this device. There is no sync settings screen on this iOS version either."
-            syncFields.forEach { r.register(UnavailableField(base: $0, reason: reason)) }
-        }
-    }
-
     // MARK: Rootfs mirrors (alpine / pip / npm)
 
     @MainActor
@@ -1499,13 +1329,6 @@ extension ConfigRegistry {
     private static let fontScaleLabels: [String: String] = [
         "xSmall": "Extra small", "small": "Small", "default": "Default",
         "medium": "Medium", "large": "Large", "extraLarge": "Extra large",
-    ]
-
-    /// [T-config-readable] `sync.<suffix>` → label key.
-    private static let syncLabels: [String: String] = [
-        "sessions": "Sync chats", "files": "Sync session files", "skills": "Sync skills",
-        "providers": "Sync providers", "environments": "Sync environment variables",
-        "memory": "Sync memory",
     ]
 
     /// [T-config-readable] BCP-47 code → the language's name; "" = system.

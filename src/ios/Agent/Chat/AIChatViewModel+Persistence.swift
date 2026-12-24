@@ -83,16 +83,6 @@ extension AIChatViewModel {
             logger.info("[ReloadTrace] skip+rearm reason=\(reason) sid=\(sessionId.prefix(8)) isProcessing=\(self.isProcessing) isCompacting=\(self.isCompacting) isTruncatingForRetry=\(self.isTruncatingForRetry)")
             return
         }
-        // [T-ios-defer-icloud-sync-after-stop] During the post-stop grace window
-        // (60s after the loop stops, or until the user leaves / backgrounds),
-        // hold the pull-driven reload too. Re-arm so the hold release replays it.
-        // Manual/explicit reloads (force-pull, session open) pass through —
-        // they're user intent, not background sync, and use distinct reasons.
-        if isSyncHeld, reason == "cloudSyncDidFetchChanges" || reason == "deferredSyncReloadOnIdle" {
-            self.pendingSyncReloadOnIdle = true
-            logger.info("[ReloadTrace] HOLD reason=\(reason) sid=\(sessionId.prefix(8)) — post-stop sync hold active; reload deferred until release")
-            return
-        }
         // [T-ios-cancel-reload-overwrite] A reload rebuilds `messages` wholesale
         // from the DB. Right after a Stop, handleUserCancelledCleanup has just
         // preserved the candidate's blocks IN MEMORY — including a cancelled
@@ -267,12 +257,7 @@ extension AIChatViewModel {
 
         // Phase 1: Load raw messages from DB
         let dbStart = CFAbsoluteTimeGetCurrent()
-        let rawMessages: [RawMessage]
-        if let remoteDeviceId {
-            rawMessages = await ChatStore.shared.loadRemoteMessages(sessionId: sessionId, deviceId: remoteDeviceId)
-        } else {
-            rawMessages = await ChatStore.shared.loadMessages(sessionId: sessionId)
-        }
+        let rawMessages: [RawMessage] = await ChatStore.shared.loadMessages(sessionId: sessionId)
         let dbElapsed = (CFAbsoluteTimeGetCurrent() - dbStart) * 1000
         // Track the highest sortOrder and count so iCloud sync reload triggers for new or removed messages.
         lastKnownDbSortOrder = rawMessages.last?.sortOrder ?? 0

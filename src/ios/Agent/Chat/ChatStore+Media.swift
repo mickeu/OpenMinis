@@ -54,7 +54,6 @@ extension ChatStore {
         )
 
         // Mark file dirty for iCloud sync via SessionFile record type
-        markDirty(recordType: "SessionFile", recordId: "\(sessionId):\(subdir)/\(fileId).\(ext)")
 
         return ref
     }

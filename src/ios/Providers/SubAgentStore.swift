@@ -203,7 +203,6 @@ final class SubAgentStore: ObservableObject {
         // same mechanism the provider V3 types use. Without it a fetchRecentV2
         // racing ahead of the cloud delete would re-pull the live record and the
         // merger would re-insert the agent the user just deleted.
-        Task { await ChatStore.shared.markDirty(recordType: "SubAgentV3", recordId: id, operation: "delete") }
     }
 
     /// Reorder the custom entries. Order is disclosure order in the roster the
@@ -261,7 +260,6 @@ final class SubAgentStore: ObservableObject {
         // builder returns nil) while leaving a dirty row behind.
         let live = Set(roster.map(\.id))
         for id in dirtyIds where live.contains(id) {
-            Task { await ChatStore.shared.markDirty(recordType: "SubAgentV3", recordId: id, operation: "upsert") }
         }
     }
 
@@ -270,7 +268,6 @@ final class SubAgentStore: ObservableObject {
     func markAllDirty() {
         guard !refusedWhileWaiting("re-push") else { return }
         for d in subAgents {
-            Task { await ChatStore.shared.markDirty(recordType: "SubAgentV3", recordId: d.id, operation: "upsert") }
         }
     }
 }

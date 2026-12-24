@@ -304,7 +304,6 @@ private struct MemoryContentView: View {
             // would keep using the stale identity until next launch.
             if url.lastPathComponent == "SOUL.md" {
                 SoulStore.refreshCache(source: "memorySheet")
-                Task { await ChatStore.shared.markDirty(recordType: "SoulV2", recordId: "soul") }
             }
             isEditing = false
             // [UI-261105-01] Same floating "Saved" toast as the other editors.

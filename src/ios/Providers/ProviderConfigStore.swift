@@ -426,7 +426,6 @@ final class ProviderConfigStore: ObservableObject {
                         for eid in toDelete { await db.deleteEntryRow(id: eid) }
                     }
                     for eid in prunedAtLoad {
-                        Task { await ChatStore.shared.markDirty(recordType: "ProviderModelEntryV3", recordId: eid, operation: "delete") }
                     }
                 }
     }
@@ -839,14 +838,11 @@ final class ProviderConfigStore: ObservableObject {
         // engine's first batch carries the full picture to cloud.
         guard let prior else {
             for inst in current.instances {
-                await ChatStore.shared.markDirty(recordType: "ProviderInstanceV3", recordId: inst.id, operation: "upsert")
             }
             for entry in current.modelEntries {
                 // Plan-X: V3 entry record is keyed by uuid (= DB primary key).
-                await ChatStore.shared.markDirty(recordType: "ProviderModelEntryV3", recordId: entry.uuid, operation: "upsert")
             }
             for group in current.modelGroups {
-                await ChatStore.shared.markDirty(recordType: "ProviderModelGroupV3", recordId: group.id, operation: "upsert")
             }
             return
         }
@@ -856,7 +852,6 @@ final class ProviderConfigStore: ObservableObject {
         let curInst = Self.dictByIdLastWins(current.instances.map { ($0.id, $0) })
         for (id, inst) in curInst {
             if priorInst[id] != inst {
-                await ChatStore.shared.markDirty(recordType: "ProviderInstanceV3", recordId: id, operation: "upsert")
             }
         }
         // [T-ios-provider-reorder] A pure reorder changes no instance STRUCT
@@ -873,7 +868,6 @@ final class ProviderConfigStore: ObservableObject {
         let priorPos = Dictionary(uniqueKeysWithValues: prior.instances.enumerated().map { ($1.id, $0) })
         for (idx, inst) in current.instances.enumerated() where priorPos[inst.id] != idx {
             if priorInst[inst.id] == inst {   // content-equal but moved: the loop above skipped it
-                await ChatStore.shared.markDirty(recordType: "ProviderInstanceV3", recordId: inst.id, operation: "upsert")
             }
         }
         // [T-icloud-provider-sync-consistency] Do NOT diff-infer instance
@@ -893,7 +887,6 @@ final class ProviderConfigStore: ObservableObject {
         let curEntries = Self.dictByIdLastWins(current.modelEntries.map { ($0.uuid, $0) })
         for (uuid, entry) in curEntries {
             if priorEntries[uuid] != entry {
-                await ChatStore.shared.markDirty(recordType: "ProviderModelEntryV3", recordId: uuid, operation: "upsert")
             }
         }
         // [T-icloud-provider-sync-consistency] Do NOT diff-infer entry/group
@@ -913,7 +906,6 @@ final class ProviderConfigStore: ObservableObject {
         let curGroups = Self.dictByIdLastWins(current.modelGroups.map { ($0.id, $0) })
         for (id, group) in curGroups {
             if priorGroups[id] != group {
-                await ChatStore.shared.markDirty(recordType: "ProviderModelGroupV3", recordId: id, operation: "upsert")
             }
         }
         for id in priorGroups.keys where curGroups[id] == nil {
@@ -1254,12 +1246,9 @@ final class ProviderConfigStore: ObservableObject {
         let entryIds = removedEntryIds
         let groupIds = removedGroupIds
         Task {
-            await ChatStore.shared.markDirty(recordType: "ProviderInstanceV3", recordId: instanceId, operation: "delete")
             for eid in entryIds {
-                await ChatStore.shared.markDirty(recordType: "ProviderModelEntryV3", recordId: eid, operation: "delete")
             }
             for gid in groupIds {
-                await ChatStore.shared.markDirty(recordType: "ProviderModelGroupV3", recordId: gid, operation: "delete")
             }
         }
     }
@@ -1836,7 +1825,6 @@ final class ProviderConfigStore: ObservableObject {
         // [T-icloud-provider-sync-consistency] emitV3MarkDirty no longer
         // infers deletes from the snapshot diff, so an explicit removal must
         // emit its own V3 delete tombstone here.
-        Task { await ChatStore.shared.markDirty(recordType: "ProviderModelEntryV3", recordId: entryId, operation: "delete") }
     }
 
     /// Merge a fetched model list into an instance's entries.
@@ -1986,9 +1974,7 @@ final class ProviderConfigStore: ObservableObject {
     private static func markEntriesDeleted(_ entries: [ModelEntry]) {
         Task {
             for entry in entries {
-                await ChatStore.shared.markDirty(recordType: "ProviderModelEntryV3", recordId: entry.id, operation: "delete")
                 if entry.uuid != entry.id {
-                    await ChatStore.shared.markDirty(recordType: "ProviderModelEntryV3", recordId: entry.uuid, operation: "delete")
                 }
             }
         }
@@ -2159,7 +2145,6 @@ final class ProviderConfigStore: ObservableObject {
         save()
         // [T-icloud-provider-sync-consistency] Explicit V3 delete tombstone —
         // emitV3MarkDirty no longer diff-infers group deletions.
-        Task { await ChatStore.shared.markDirty(recordType: "ProviderModelGroupV3", recordId: groupId, operation: "delete") }
     }
 
     func group(for id: String) -> ModelGroup? {
@@ -2547,7 +2532,6 @@ final class ProviderConfigStore: ObservableObject {
             logger.info("[ModelList] applyMergedConfigFromSync: collapsed \(prunedEntryIds.count) cross-device duplicate entry/entries; rewrote group refs to representatives")
             // Tombstone the pruned uuids so the fold propagates to peers.
             for eid in prunedEntryIds {
-                Task { await ChatStore.shared.markDirty(recordType: "ProviderModelEntryV3", recordId: eid, operation: "delete") }
             }
         }
 
@@ -3532,8 +3516,6 @@ final class ProviderConfigStore: ObservableObject {
         let ok = await db.upsertThinkingRule(rule, instanceId: instanceId, sortOrder: sortOrder)
         await reloadThinkingRuleCache()
         if ok {
-            await ChatStore.shared.markDirty(recordType: "ProviderThinkingRuleV3",
-                                             recordId: rule.id, operation: "upsert")
         }
         return ok
     }
@@ -3556,8 +3538,6 @@ final class ProviderConfigStore: ObservableObject {
         guard let db else { return false }
         let ok = await db.deleteThinkingRule(id: id)
         await reloadThinkingRuleCache()
-        await ChatStore.shared.markDirty(recordType: "ProviderThinkingRuleV3",
-                                         recordId: id, operation: "delete")
         return ok
     }
 
@@ -3571,8 +3551,6 @@ final class ProviderConfigStore: ObservableObject {
         await reloadThinkingRuleCache()
         if ok {
             for rid in orderedIds {
-                await ChatStore.shared.markDirty(recordType: "ProviderThinkingRuleV3",
-                                                 recordId: rid, operation: "upsert")
             }
         }
         return ok
@@ -4212,3 +4190,17 @@ enum ModelListReconcile {
     }
 }
 // END ModelListReconcile
+
+/// Kill-switch for the v3 per-record provider store (the local SQLite store
+/// and its per-record model). Default ON; `cloudSync.providerV3.enabled`
+/// flips back to the V2 JSON config.
+@MainActor
+enum ProviderV3Bootstrap {
+    private static let key = "cloudSync.providerV3.enabled"
+    static var isEnabled: Bool {
+        UserDefaults.standard.object(forKey: key) as? Bool ?? true
+    }
+    static func setEnabled(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: key)
+    }
+}

@@ -89,7 +89,6 @@ struct CollectionViewMessageListV3: UIViewControllerRepresentable {
     var onTakeoverDone: (() -> Void)?
     var onCompact: ((UUID) -> Void)?
     var onRevertCompact: (() -> Void)?
-    var onForceSync: (() -> Void)?
     /// [T-multi-select-share] "Share…" on a message: opens the share picker with
     /// the unit containing this message selected.
     var onShareMessages: ((UUID) -> Void)?
@@ -175,7 +174,6 @@ struct CollectionViewMessageListV3: UIViewControllerRepresentable {
         coord.sheetPresenter.onTakeoverDone = onTakeoverDone
         coord.onCompact = onCompact
         coord.onRevertCompact = onRevertCompact
-        coord.onForceSync = onForceSync
         coord.onShareMessages = onShareMessages
         coord.maxContentWidth = maxContentWidth
 

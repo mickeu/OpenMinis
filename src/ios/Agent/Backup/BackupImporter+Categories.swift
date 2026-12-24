@@ -386,7 +386,6 @@ extension BackupImporter {
         // engine re-uploads them under this device's identity. They carry no
         // inbound sync state, and nothing here writes sync_pushed_records.
         for sid in restoredSessionIds {
-            await store.markDirty(recordType: "Session", recordId: sid)
         }
         return report
     }
@@ -868,7 +867,6 @@ extension BackupImporter {
         let outcome = BackupProviderMerge.merge(local: prior, backup: backup, now: Date())
         store.applyConfig(outcome.config, orderReason: "restore-merge")
         Task {
-            await ChatStore.shared.markDirty(recordType: "ProviderConfig", recordId: "provider-config")
             await store.markRestoredRecordsDirty(prior: prior)
         }
         logger.info("[Restore] provider merge: instances=\(outcome.config.instances.count) (changed \(outcome.instancesChanged.count)) entries=\(outcome.config.modelEntries.count) (added \(outcome.entriesAdded), updated \(outcome.entriesUpdated)) groups=\(outcome.config.modelGroups.count) mergedByName=\(outcome.groupIdRewrites.count)")

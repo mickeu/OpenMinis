@@ -76,7 +76,6 @@ static size_t ish_available_memory(void) {
 #import "FFmpegOffload.h"
 #import "CalendarOffload.h"
 #import "LocationOffload.h"
-#import "WeatherOffload.h"
 #import "VisionOffload.h"
 #import "OpenOffload.h"
 #import "ClipboardOffload.h"

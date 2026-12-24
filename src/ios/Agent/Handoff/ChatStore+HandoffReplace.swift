@@ -34,13 +34,11 @@ extension ChatStore {
         var dropped = 0
         for id in ids("SELECT id FROM messages WHERE session_id = ?") {
             if !keepMessageIds.contains(id) {
-                markDirty(recordType: "Message", recordId: id, operation: "delete")
                 dropped += 1
             }
             delete("messages", id)
         }
         for id in ids("SELECT id FROM compact_markers WHERE session_id = ?") {
-            if !keepMarkerIds.contains(id) { markDirty(recordType: "CompactMarker", recordId: id, operation: "delete") }
             delete("compact_markers", id)
         }
         storePreview(sessionId: sessionId, text: nil, sortOrder: nil)
@@ -58,7 +56,6 @@ extension ChatStore {
         }
         sqlite3_finalize(stmt)
         invalidateSessionListCache(sessionId: sessionId)
-        markDirty(recordType: "Session", recordId: sessionId)
     }
 
     /// [FEAT-261105-15 edge cases M9] Forget this device's deletion records
