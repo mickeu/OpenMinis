@@ -238,10 +238,10 @@ check("one image per module: 25 rows, 25 builds, no `builds:` arrays",
       && view.components(separatedBy: "build: AOJITBuild(").count - 1 == 25 && !view.contains("builds: ["))
 check("ripgrep and _ssl are not carried (dropped after the iPhone 11 measurement)",
       !view.contains("aot_ripgrep") && !view.contains("aot_py_ssl") && !readme.contains("| `aot_ripgrep") && !readme.contains("| `aot_py_ssl"))
-check("Fix pins the recorded package where apk can install it",
-      ["python3=3.12.15-r0", "nodejs=22.23.2-r0", "py3-pillow=11.0.0-r0", "libwebp=1.4.0-r0", "libjpeg-turbo=3.0.4-r0",
-       "py3-numpy=2.1.3-r0", "sqlite-libs=3.48.0-r4", "pcre2=10.43-r0",
-       "openssh-client-default=9.9_p2-r0", "openssh-client-common=9.9_p2-r0"].allSatisfy { view.contains("apkSpec: \"\($0)\"") })
+check("Fix pins a package apk can still install (current v3.21 repo version)",
+      ["python3=3.12.16-r0", "nodejs=22.23.5-r0", "py3-pillow=11.0.0-r0", "libwebp=1.4.0-r0", "libjpeg-turbo=3.0.4-r0",
+       "py3-numpy=2.1.3-r0", "sqlite-libs=3.48.0-r4", "pcre2=10.43-r1",
+       "openssh-client-default=9.9_p2-r1", "openssh-client-common=9.9_p2-r1"].allSatisfy { view.contains("apkSpec: \"\($0)\"") })
 check("core packages bundled with the rootfs offer no apk Fix (musl, busybox, zlib, libcrypto, libssl)",
       view.components(separatedBy: "apkSpec: nil").count - 1 == 5)
 check("PCRE2 says who does NOT benefit (ripgrep default, jq) and never claims jq uses it",
