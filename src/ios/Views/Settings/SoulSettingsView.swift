@@ -93,9 +93,9 @@ struct SoulSettingsView: View {
                 reload()
             }
         }
-        // 别处写了 SOUL.md（自动换装会更新 icon）：没在编辑就整页刷新；正在编辑只同步 icon，
+        // 别处写了 SOUL.md（编辑器 / minis-config）：没在编辑就整页刷新；正在编辑只同步 icon，
         // 不把用户未保存的 name/body 冲掉，也不让保存时把新 icon 盖回旧值。
-        // 用户正在改 icon 时（icon != storeIcon）保留他的编辑，不拿后台换装的 icon 覆盖。
+        // 用户正在改 icon 时（icon != storeIcon）保留他的编辑，不覆盖。
         .onReceive(NotificationCenter.default.publisher(for: .soulMdChanged)) { _ in
             if isDirty {
                 let fresh = SoulStore.cachedMetadata.icon
@@ -277,7 +277,7 @@ struct SoulSettingsView: View {
 
 
 /// 灵魂页预览用的只读头像：媒体优先级与会话页大头像 `ChatNavAvatar` 相同（待命态）——
-/// 自传槽位视频（own-idle → idle）→ 自动换装 idle 图 → 内置 HEVC 动画 → 内置静图 → soul.icon。
+/// 自传槽位视频（own-idle → idle）→ 内置 HEVC 动画 → 内置静图 → soul.icon。
 private struct SoulPreviewAvatar: View {
     let icon: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -294,8 +294,6 @@ private struct SoulPreviewAvatar: View {
     private var content: some View {
         if let video = AvatarAutoLook.motionVideo(.idle) {
             AvatarMotionView(url: video).id("motion-\(moodGeneration)")
-        } else if let image = AvatarAutoLook.moodImage(.idle) {
-            Image(uiImage: image).resizable().scaledToFit()
         } else if !reduceMotion, let video = AvatarAutoLook.bundledMotionVideo(.idle) {
             AvatarMotionView(url: video).id("bundled-\(moodGeneration)")
         } else if let image = AvatarAutoLook.bundledMoodImage(.idle) {

@@ -4,14 +4,13 @@
 //
 //  [T-avatar-nav] 会话页顶部居中的大头像（[T-avatar-bigface] ChatBigFaceHeader，44–76pt，默认 76）：
 //  - 点它弹「头像工作室」sheet（6 槽位自传视频 + 头像大小）；改名只走 设置 → Soul
-//  - 显示两层换装结果（[T-avatar-autolook]）：
-//      look（时段造型）→ `soul.icon`（idle 待命图，透明底）
-//      mood（状态姿态）→ `memory/AvatarStudio/moods/<mood>.png`
+//  - 头像媒体（[T-avatar-autolook]）：自己上传的槽位视频 → App 内置的 5 态图/动画 →
+//    `soul.icon`（idle 待命图）。mood 按会话状态切：
 //        error   报错（vm.errorMessage != nil）
 //        waiting 等用户回答（UserAskCenter 有本会话 pending ask）
 //        working agent 处理中（vm.isProcessing）
 //        happy   刚处理完 8 秒
-//        idle    默认，回退 soul.icon
+//        idle    默认
 //    所有切图都走 spring 缩放 + 淡入过渡
 //  - 隐藏系统返回键后恢复右滑返回（系统手势）：ChatInteractivePopEnabler 重挂
 //    interactivePopGestureRecognizer。
@@ -43,7 +42,6 @@ struct ChatNavAvatar: View {
 
 
     /// 所有头像实例共用一个发布者：消息头里每个回合都有一个小头像，逐实例建 Timer 太浪费。
-    private static let tick = Timer.publish(every: 300, on: .main, in: .common).autoconnect()
     private static let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     /// 减弱动态效果：静图的呼吸/摆动全停（视频 clip 自己带动作）。
@@ -131,7 +129,6 @@ struct ChatNavAvatar: View {
             if !reduceMotion {
                 withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { breath = true }
             }
-            AvatarAutoLook.shared.checkIfNeeded()
         }
         .onReceive(NotificationCenter.default.publisher(for: .soulMdChanged)) { _ in
             withAnimation(.spring(response: 0.55, dampingFraction: 0.8)) {
@@ -142,9 +139,6 @@ struct ChatNavAvatar: View {
         .onReceive(NotificationCenter.default.publisher(for: .avatarMoodsChanged)) { _ in
             moodGeneration &+= 1
             refreshMood(animated: true)
-        }
-        .onReceive(Self.tick) { _ in
-            AvatarAutoLook.shared.checkIfNeeded()
         }
         .onReceive(Self.second) { _ in
             // 正在播的视频文件被外部删掉（例如「文件」App 删了 motion/own-idle.mp4）：
@@ -210,11 +204,10 @@ struct ChatNavAvatar: View {
         }
     }
 
-    /// 某个 mood 该放什么：自己上传的 clip → 自动换装产物（视频 → 姿态图）→
-    /// App 内置那一套（减弱动态效果时只放静图）→ soul.icon。有视频就只放视频。
+    /// 某个 mood 该放什么：自己上传的 clip → App 内置那一套（减弱动态效果时只放静图）→
+    /// soul.icon。有视频就只放视频。
     private func media(for mood: AvatarMood) -> (video: URL?, image: UIImage?) {
         if let video = AvatarAutoLook.motionVideo(mood) { return (video, nil) }
-        if let image = AvatarAutoLook.moodImage(mood) { return (nil, image) }
         if !reduceMotion, let bundled = AvatarAutoLook.bundledMotionVideo(mood) { return (bundled, nil) }
         if let bundled = AvatarAutoLook.bundledMoodImage(mood) { return (nil, bundled) }
         return (nil, nil)

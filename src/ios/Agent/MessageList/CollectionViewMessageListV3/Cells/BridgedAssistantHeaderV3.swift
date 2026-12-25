@@ -35,8 +35,8 @@ struct BridgedAssistantHeaderV3: View {
     var onOpenSoulSettings: (() -> Void)?
     var body: some View {
         HStack(spacing: 6) {
-            // 与顶部大头像同一套逻辑（ChatNavAvatar）：自己的 clip → 自动换装产物 →
-            // App 内置那一套 → soul.icon，视频会动，只是尺寸小（22pt）。
+            // 与顶部大头像同一套逻辑（ChatNavAvatar）：自己的 clip → App 内置那一套
+            // → soul.icon，视频会动，只是尺寸小（22pt）。
             ChatNavAvatar(size: 22, onTap: onOpenSoulSettings)
             // [T-avatar-nav] 头像旁边不再显示名字（SOUL name 只留在设置/改名里）。
         }
