@@ -225,8 +225,10 @@ struct ChatInteractivePopEnabler: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView { EnablerView() }
     func updateUIView(_ uiView: UIView, context: Context) {}
 
-    final class EnablerView: UIView {
+    final class EnablerView: UIView, UIGestureRecognizerDelegate {
         private let popDelegate = PopDelegate()
+        private let fullScreenPan = UIPanGestureRecognizer()
+        private weak var attachedNav: UINavigationController?
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -236,6 +238,38 @@ struct ChatInteractivePopEnabler: UIViewRepresentable {
                 nav.interactivePopGestureRecognizer?.delegate = popDelegate
             }
             nav.interactivePopGestureRecognizer?.isEnabled = true
+            attachFullScreenPan(to: nav)
+        }
+
+        /// [T-fullscreen-swipe-back] 全屏右滑返回：不限左边缘，任意位置横向右滑即可 pop。
+        /// 挂在 UINavigationController 的根视图上；只认右滑（纵向滚动 / 左滑不拦，交还列表）。
+        private func attachFullScreenPan(to nav: UINavigationController) {
+            guard attachedNav !== nav else { return }
+            fullScreenPan.addTarget(self, action: #selector(handleFullScreenPan(_:)))
+            fullScreenPan.delegate = self
+            fullScreenPan.maximumNumberOfTouches = 1
+            if let edge = nav.interactivePopGestureRecognizer {
+                fullScreenPan.require(toFail: edge)
+            }
+            nav.view.addGestureRecognizer(fullScreenPan)
+            attachedNav = nav
+        }
+
+        @objc private func handleFullScreenPan(_ g: UIPanGestureRecognizer) {
+            guard g.state == .ended, let nav = attachedNav, nav.viewControllers.count > 1 else { return }
+            let t = g.translation(in: g.view)
+            let v = g.velocity(in: g.view)
+            if t.x > 100 || v.x > 800 {
+                nav.popViewController(animated: true)
+            }
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard gestureRecognizer === fullScreenPan else { return true }
+            guard let nav = attachedNav, nav.viewControllers.count > 1 else { return false }
+            let v = gestureRecognizer.velocity(in: gestureRecognizer.view)
+            // 横向右滑才算返回；纵向/左滑/斜滑都交还列表
+            return v.x > 0 && v.x > abs(v.y) * 2.0
         }
 
         private func findNav() -> UINavigationController? {
