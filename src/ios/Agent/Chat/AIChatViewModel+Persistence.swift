@@ -67,6 +67,7 @@ extension AIChatViewModel {
 
     func reloadMessagesFromDB(reason: String = "unspecified") async {
         guard let sessionId else {
+            self.pendingReloadOnIdle = true
             logger.info("[ReloadTrace] skip reason=\(reason) sid=nil")
             return
         }
@@ -96,6 +97,7 @@ extension AIChatViewModel {
         if canResume,
            let candidate = messages.last(where: { $0.role == .assistant }),
            candidate.blocks.count > committedBlockCount {
+            self.pendingReloadOnIdle = true
             logger.info("[ReloadTrace] DEFER reason=\(reason) sid=\(sessionId.prefix(8)) — canResume with unpersisted candidate (blocks=\(candidate.blocks.count) > committed=\(self.committedBlockCount)); not overwriting in-memory interrupted content")
             return
         }
@@ -114,6 +116,7 @@ extension AIChatViewModel {
         // `vm.errorMessage`). Punt to the idle-drain path which will
         // pick this up after `isProcessing` returns to false.
         if isProcessing || isCompacting {
+            self.pendingReloadOnIdle = true
             logger.info("[ReloadTrace] DEFER-AFTER-AWAIT reason=\(reason) sid=\(sessionId.prefix(8)) isProcessing=\(self.isProcessing) isCompacting=\(self.isCompacting) — race detected after loadMessages await, will reload on idle")
             return
         }

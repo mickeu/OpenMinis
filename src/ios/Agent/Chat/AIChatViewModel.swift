@@ -221,6 +221,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     private var voiceStateCancellable: AnyCancellable?
     /// Observer for font-size changes to invalidate cached attributed strings.
     private var fontChangeObserver: Any?
+    /// Set when a reload is requested while the view model is busy
+    /// (streaming/compacting/resumable tail); replayed on the next idle.
+    var pendingReloadOnIdle = false
+
     /// Observer for out-of-process session-data writes (backup import, debug RPC).
     private var externalChangeObserver: Any?
     /// Observer for group binding changes to update in-memory context limit.
@@ -375,7 +379,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             forName: .sessionListDidChange, object: nil, queue: .main
         ) { [weak self] _ in
             guard let self, let sid = self.sessionId, Self.activeSessionId == sid else { return }
-            guard !self.isProcessing, !self.isCompacting else { return }
+            if self.isProcessing || self.isCompacting {
+                self.pendingReloadOnIdle = true
+                return
+            }
             ChatScrollActivity.runWhenStill("chat.externalReload.\(sid)") { [weak self] in
                 guard let self, self.sessionId == sid, Self.activeSessionId == sid,
                       !self.isProcessing, !self.isCompacting else { return }
@@ -468,6 +475,13 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                         SessionActivityTracker.shared.setInactive(did, source: src + " (stray draftId)")
                     }
                     self.browserTabPool.releaseAllTabs()
+                    if self.pendingReloadOnIdle, let sid = self.sessionId {
+                        self.pendingReloadOnIdle = false
+                        logger.info("[ReloadTrace] DRAIN reason=isProcessing→false sid=\(sid.prefix(8)) — replaying deferred reload")
+                        Task { @MainActor in
+                            await self.reloadMessagesFromDB(reason: "deferredReloadOnIdle")
+                        }
+                    }
                 }
             }
 
@@ -898,6 +912,19 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                         source: isRedetectingInterruptedTail ? .redetect : .push)
                 } else {
                     SessionBadgeStore.shared.remove(.paused, for: sid)
+                }
+            }
+            if oldValue && !canResume && pendingReloadOnIdle, let sid = sessionId {
+                // Don't replay while a retry truncation is in flight: the reload
+                // would race the DB truncation and can drop the retried message.
+                if isTruncatingForRetry {
+                    logger.info("[ReloadTrace] SKIP reason=canResume→false sid=\(sid.prefix(8)) — retry truncation in progress; deferred reload stays armed")
+                } else {
+                    pendingReloadOnIdle = false
+                    logger.info("[ReloadTrace] DRAIN reason=canResume→false sid=\(sid.prefix(8)) — replaying deferred reload after interrupted state cleared")
+                    Task { @MainActor [weak self] in
+                        await self?.reloadMessagesFromDB(reason: "deferredAfterResumeCleared")
+                    }
                 }
             }
         }
