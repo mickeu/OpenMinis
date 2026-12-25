@@ -32,8 +32,13 @@ struct ChatBigFaceHeader: View {
     /// 默认 Extra large = 76（与 nanoMuse 一致）。存 UserDefaults，Avatar Studio 的「Avatar size」可改。
     @AppStorage("minis.avatar.headerSize") private var headerSize: Double = ChatAvatarSize.extraLarge.rawValue
 
+    /// UserDefaults 里可能是旧值/脏值（0、负数、NaN 之类）：只认四个合法档位，其余回落 76。
+    private var resolvedSize: CGFloat {
+        CGFloat((ChatAvatarSize(rawValue: headerSize) ?? .extraLarge).rawValue)
+    }
+
     var body: some View {
-        ChatNavAvatar(size: CGFloat(headerSize))
+        ChatNavAvatar(size: resolvedSize)
             .frame(maxWidth: .infinity)
             .padding(.top, 4)
             .padding(.bottom, 6)

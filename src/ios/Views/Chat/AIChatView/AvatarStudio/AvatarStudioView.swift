@@ -102,7 +102,9 @@ enum AvatarOwnClipStore {
     }
 
     /// 校验（格式 → 时长 → 体积，nanoMuse `check()` 的顺序）后把 source 拷进 motion/。
-    static func install(from source: URL, slot: AvatarOwnClipSlot) throws {
+    /// 用 async load（`load(.isPlayable)` / `loadTracks` / `load(.formatDescriptions)`）：
+    /// 拿到的是类型化的 `CMFormatDescription`，不用强转；损坏/未下载完的文件也在这里被挡下。
+    static func install(from source: URL, slot: AvatarOwnClipSlot) async throws {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
 
@@ -110,13 +112,15 @@ enum AvatarOwnClipStore {
         guard extents.contains(ext) else { throw AvatarOwnClipError.format }
 
         let asset = AVURLAsset(url: source)
-        guard asset.isPlayable else { throw AvatarOwnClipError.format }
-        guard let track = asset.tracks(withMediaType: .video).first,
-              let desc = track.formatDescriptions.first else { throw AvatarOwnClipError.format }
-        let code = fourCC(CMFormatDescriptionGetMediaSubType(desc as! CMFormatDescription))
+        guard (try? await asset.load(.isPlayable)) == true else { throw AvatarOwnClipError.format }
+        let tracks = (try? await asset.loadTracks(withMediaType: .video)) ?? []
+        guard let track = tracks.first,
+              let desc = (try? await track.load(.formatDescriptions))?.first else { throw AvatarOwnClipError.format }
+        let code = fourCC(CMFormatDescriptionGetMediaSubType(desc))
         guard codecs.contains(code) else { throw AvatarOwnClipError.format }
 
-        let seconds = CMTimeGetSeconds(asset.duration)
+        let cm = try? await asset.load(.duration)
+        let seconds = cm.map { CMTimeGetSeconds($0) } ?? .nan
         guard seconds.isFinite, seconds > 0 else { throw AvatarOwnClipError.unreadable }
         if seconds > maxSeconds + 0.99 { throw AvatarOwnClipError.tooLong }
 
@@ -307,7 +311,7 @@ struct AvatarStudioView: View {
             guard let movie = try await item.loadTransferable(type: AvatarOwnClipMovie.self) else {
                 throw AvatarOwnClipError.unreadable
             }
-            try AvatarOwnClipStore.install(from: movie.url, slot: slot)
+            try await AvatarOwnClipStore.install(from: movie.url, slot: slot)
             try? FileManager.default.removeItem(at: movie.url)
             reload()
         } catch {
@@ -321,7 +325,7 @@ struct AvatarStudioView: View {
         errorMessage = nil
         defer { importing = false }
         do {
-            try AvatarOwnClipStore.install(from: url, slot: slot)
+            try await AvatarOwnClipStore.install(from: url, slot: slot)
             reload()
         } catch {
             errorMessage = error.localizedDescription
