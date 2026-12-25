@@ -40,6 +40,8 @@ struct ChatBigFaceHeader: View {
     var body: some View {
         ChatNavAvatar(size: resolvedSize)
             .frame(maxWidth: .infinity)
+            // 贴到灵动岛下方：上移一个导航栏高度（44pt），头像跨在导航栏区域中央。
+            .padding(.top, -40)
             .padding(.bottom, 6)
     }
 }
