@@ -221,6 +221,8 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     private var voiceStateCancellable: AnyCancellable?
     /// Observer for font-size changes to invalidate cached attributed strings.
     private var fontChangeObserver: Any?
+    /// Observer for out-of-process session-data writes (backup import, debug RPC).
+    private var externalChangeObserver: Any?
     /// Observer for group binding changes to update in-memory context limit.
     /// Observer that releases the post-stop sync hold when the app backgrounds.
     private var bgHintBackgroundObserver: Any?
@@ -367,6 +369,22 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             }
         }
 
+        // Backup import / debug RPC write session rows directly; the foreground
+        // conversation reloads from the DB when that happens.
+        externalChangeObserver = NotificationCenter.default.addObserver(
+            forName: .sessionListDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            guard let self, let sid = self.sessionId, Self.activeSessionId == sid else { return }
+            guard !self.isProcessing, !self.isCompacting else { return }
+            ChatScrollActivity.runWhenStill("chat.externalReload.\(sid)") { [weak self] in
+                guard let self, self.sessionId == sid, Self.activeSessionId == sid,
+                      !self.isProcessing, !self.isCompacting else { return }
+                Task { @MainActor in
+                    await self.reloadMessagesFromDB(reason: "sessionListDidChange")
+                }
+            }
+        }
+
         activityTrackingCancellable = $isProcessing
             .removeDuplicates()
             .sink { [weak self] processing in
@@ -506,6 +524,9 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // main actor during normal flow so we can read it here safely.
         logger.info("🔄SESSION [vm=\(vmId)] deinit lastKnown: \(self._deinitSnapshot)")
         if let observer = fontChangeObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        if let observer = externalChangeObserver {
             NotificationCenter.default.removeObserver(observer)
         }
         if let observer = bgHintBackgroundObserver {
