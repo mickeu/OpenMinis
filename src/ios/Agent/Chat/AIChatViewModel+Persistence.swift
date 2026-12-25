@@ -67,7 +67,6 @@ extension AIChatViewModel {
 
     func reloadMessagesFromDB(reason: String = "unspecified") async {
         guard let sessionId else {
-            self.pendingReloadOnIdle = true
             logger.info("[ReloadTrace] skip reason=\(reason) sid=nil")
             return
         }
@@ -79,6 +78,7 @@ extension AIChatViewModel {
         // reload would be stranded forever. The next isProcessing→false drain
         // (line ~198) replays it. Mirrors the post-await guard below.
         guard !isProcessing, !isCompacting, !isTruncatingForRetry else {
+            self.pendingReloadOnIdle = true
             logger.info("[ReloadTrace] skip reason=\(reason) sid=\(sessionId.prefix(8)) isProcessing=\(self.isProcessing) isCompacting=\(self.isCompacting) isTruncatingForRetry=\(self.isTruncatingForRetry)")
             return
         }

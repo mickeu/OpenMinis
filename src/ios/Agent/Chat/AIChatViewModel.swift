@@ -1269,7 +1269,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// True for the synchronous window of `retryFromMessage` /
     /// `retryFromToolBlock`: from the moment we start clearing `canResume` /
     /// truncating `messages` until the DB truncation (`deleteMessagesAfter`)
-    /// has completed. While set, a deferred iCloud-sync `reloadMessagesFromDB`
+    /// has completed. While set, a deferred `reloadMessagesFromDB`
     /// must NOT run — it would rebuild `messages` from a DB snapshot taken
     /// mid-truncation (before/around the delete) and can drop the retried user
     /// message from the UI even though it survives in agentHistory (so the
