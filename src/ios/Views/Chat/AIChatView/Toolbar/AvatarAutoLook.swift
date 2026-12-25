@@ -47,6 +47,9 @@ final class AvatarAutoLook: ObservableObject {
 
     struct State: Codable {
         var lastSlotKey: String?
+        /// 姿态图（working/waiting/happy/error）已换到同一时段的记号：
+        /// 只有两者都等于当前 slot 才算这个时段换装完成；生成中途被杀下一次会补做。
+        var moodsSlotKey: String?
         var lastChangeAt: Date?
         var lastPrompt: String?
         /// 失败退避：同一时段失败后 30 分钟内不再重试（否则每 5 分钟的 tick 会反复发真实请求）。
@@ -192,15 +195,23 @@ final class AvatarAutoLook: ObservableObject {
         guard !isWorking else { return }
         let slot = Self.currentSlot()
         let state = loadState()
-        guard state.lastSlotKey != slot.key else { return }
+        let complete = state.lastSlotKey == slot.key && state.moodsSlotKey == slot.key
+        guard !complete else { return }
         if state.lastFailureKey == slot.key, let t = state.lastFailureAt,
            Date().timeIntervalSince(t) < 1800 { return }
+        // 身份图标是 emoji 时跳过：自动换装生成的写实照片会把它顶掉（空图标仍按主题从零生成）。
+        let icon = SoulStore.cachedMetadata.icon
+        if !icon.isEmpty, SoulIconImage.pngData(from: icon) == nil { return }
         start(slot: slot)
     }
 
     private func start(slot: Slot) {
         isWorking = true
         lastError = nil
+        // 新 look 一开始就作废上一代视频任务：否则它在换装期间写回旧造型的视频，
+        // 会把刚刚 clearAutoMotionVideos() 清掉的文件又填回来。
+        Self.animateGeneration &+= 1
+        let generation = Self.animateGeneration
         Task { @MainActor in
             defer { isWorking = false }
             do {
@@ -256,14 +267,14 @@ final class AvatarAutoLook: ObservableObject {
                     if staged.contains(mood) { try? FileManager.default.moveItem(at: tmp, to: dst) }
                     try? FileManager.default.removeItem(at: tmp)
                 }
+                // 姿态图这一半也换完了，才记「本时段换装完成」。
+                st.moodsSlotKey = slot.key
+                saveState(st)
                 NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
                 MinisToast.show(AppLocalized("Changed look"))
                 // [T-avatar-video-endpoint] 有 video_output 模型时再画 4 段循环短视频
                 //（idle/working/waiting/happy）。每段要上传+轮询（可能数分钟），放到独立 Task 里，
                 // 不阻塞换装完成提示、也不让 isWorking 卡住；没配 video_output 模型时直接返回。
-                // 代次 +1：上一套还在跑的视频任务写盘前会对一次代次，旧产物直接丢弃。
-                Self.animateGeneration &+= 1
-                let generation = Self.animateGeneration
                 Task { await Self.animateMoodsIfAvailable(generation: generation) }
             } catch {
                 lastError = error.localizedDescription
