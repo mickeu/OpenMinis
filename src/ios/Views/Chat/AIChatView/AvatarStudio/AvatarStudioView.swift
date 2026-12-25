@@ -249,22 +249,27 @@ struct AvatarStudioView: View {
             guard let item, let slot = photoSlot, !importing else { return }
             Task { await importPicked(item, slot: slot) }
         }
-        .fileImporter(isPresented: $showFileImporter,
-                      allowedContentTypes: Self.fileTypes,
-                      allowsMultipleSelection: false) { result in
-            guard let slot = fileSlot else { return }
-            switch result {
-            case .success(let urls):
-                fileSlot = nil
-                guard !importing, let url = urls.first else { return }
-                Task { await importFile(url, slot: slot) }
-            case .failure(let error):
-                fileSlot = nil
-                // 用户在「文件」选择器点取消也会走 .failure(NSUserCancelledError)：不算错误。
-                let ns = error as NSError
-                if ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError { return }
-                errorMessage = error.localizedDescription
+        .sheet(isPresented: $showFileImporter) {
+            #if os(iOS)
+            MinisDocumentPicker(contentTypes: Self.fileTypes) { result in
+                showFileImporter = false
+                guard let slot = fileSlot else { return }
+                switch result {
+                case .success(let urls):
+                    fileSlot = nil
+                    guard !importing, let url = urls.first else { return }
+                    Task { await importFile(url, slot: slot) }
+                case .failure(let error):
+                    fileSlot = nil
+                    // 用户在「文件」选择器点取消也会走 .failure(NSUserCancelledError)：不算错误。
+                    let ns = error as NSError
+                    if ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError { return }
+                    errorMessage = error.localizedDescription
+                }
             }
+            #else
+            EmptyView()
+            #endif
         }
     }
 

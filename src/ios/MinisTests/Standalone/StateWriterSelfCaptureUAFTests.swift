@@ -40,7 +40,7 @@ check("screenSaverNow writer captures the projected Binding",
       chat.contains("$visibleScreenSaverNow.removeDuplicates()) { [screenSaverNow = $screenSaverNowThisChat] in"))
 check("no bare state write left in those .onReceive",
       !chat.contains("{ keepAwakeThisChat = $0 }") && !chat.contains("{ screenSaverNowThisChat = $0 }"))
-let importer = slice(chat, from: ".fileImporter(\n            isPresented: $showDocumentPicker", to: "switch result {")
+let importer = slice(chat, from: "MinisDocumentPicker(\n                contentTypes:", to: "switch result {")
 check("file importer found", !importer.isEmpty)
 check("file importer completion captures [vm]", importer.contains(") { [vm] result in"))
 

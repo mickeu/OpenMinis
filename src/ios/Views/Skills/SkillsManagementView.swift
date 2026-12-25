@@ -420,7 +420,7 @@ private struct SkillFileDocumentPicker: UIViewControllerRepresentable {
     }
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: skillImportTypes())
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: skillImportTypes(), asCopy: true)
         picker.delegate = context.coordinator
         return picker
     }

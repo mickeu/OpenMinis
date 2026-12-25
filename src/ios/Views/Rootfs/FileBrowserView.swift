@@ -1654,7 +1654,9 @@ private struct FileImportPicker: UIViewControllerRepresentable {
     var onPick: ([URL]) -> Void
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data, .item], asCopy: false)
+        // asCopy: true —— asCopy=false 时书签解析在自签环境被拒（NSCocoaErrorDomain 257），
+        // delegate 拿到空数组，点了没反应（与 MinisDocumentPicker 同一原因）。
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data, .item], asCopy: true)
         picker.allowsMultipleSelection = true
         picker.delegate = context.coordinator
         return picker

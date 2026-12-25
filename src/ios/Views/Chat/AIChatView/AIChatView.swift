@@ -1588,20 +1588,29 @@ struct AIChatView: View {
                 }
             }
         }
-        .fileImporter(
-            isPresented: $showDocumentPicker,
-            allowedContentTypes: [.image, .pdf, .plainText, .json, .sourceCode, .presentation, .spreadsheet, .data],
-            allowsMultipleSelection: true
-        ) { [vm] result in
-            // [INV-261022-05] `[vm]`, not `self`: see the .onReceive pair below.
-            switch result {
-            case .success(let urls):
-                for url in urls {
-                    vm.addFileAttachment(from: url)
+        .sheet(isPresented: $showDocumentPicker) {
+            #if os(iOS)
+            MinisDocumentPicker(
+                contentTypes: [.image, .pdf, .plainText, .json, .sourceCode, .presentation, .spreadsheet, .data],
+                allowsMultipleSelection: true
+            ) { [vm] result in
+                showDocumentPicker = false
+                // [INV-261022-05] `[vm]`, not `self`: see the .onReceive pair below.
+                switch result {
+                case .success(let urls):
+                    for url in urls {
+                        vm.addFileAttachment(from: url)
+                    }
+                case .failure(let error):
+                    // 用户取消不算错误。
+                    let ns = error as NSError
+                    if ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError { return }
+                    minisLogger.error("File import failed: \(error.localizedDescription)")
                 }
-            case .failure(let error):
-                minisLogger.error("File import failed: \(error.localizedDescription)")
             }
+            #else
+            EmptyView()
+            #endif
         }
         // [T-minisurl-wrong-active-session] A draft opened from the UI has
         // sessionId nil at onAppear; when send() creates the real session,

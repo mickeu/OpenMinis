@@ -115,21 +115,31 @@ struct EnvironmentVariablesView: View {
                 .disabled(store.waitingForProtectedData || store.entries.isEmpty)
             }
         }
-        .fileImporter(isPresented: $showingImportFile, allowedContentTypes: [.json, .plainText, .data]) { result in
-            switch result {
-            case .success(let url):
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                guard let data = try? Data(contentsOf: url) else {
-                    importMessage = AppLocalized("Failed to read file.")
-                    return
+        .sheet(isPresented: $showingImportFile) {
+            #if os(iOS)
+            MinisDocumentPicker(contentTypes: [.json, .plainText, .data]) { result in
+                showingImportFile = false
+                switch result {
+                case .success(let urls):
+                    guard let url = urls.first else {
+                        importMessage = AppLocalized("Failed to read file.")
+                        return
+                    }
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    guard let data = try? Data(contentsOf: url) else {
+                        importMessage = AppLocalized("Failed to read file.")
+                        return
+                    }
+                    startImport(data: data, fileName: url.lastPathComponent)
+                case .failure(let error):
+                    importMessage = error.localizedDescription
                 }
-                startImport(data: data, fileName: url.lastPathComponent)
-            case .failure(let error):
-                importMessage = error.localizedDescription
             }
+            #else
+            EmptyView()
+            #endif
         }
-        .showingHiddenFilesInFileDialogs()
         .sheet(item: $importPreview) { preview in
             EnvVarImportPreview(rows: preview.rows, existing: preview.existing) { results in
                 importMessage = Self.summary(results)
@@ -533,17 +543,6 @@ struct ImportPreviewData: Identifiable {
     let id = UUID()
     let rows: [EnvVarImport.ParsedEntry]
     let existing: [String: String]
-}
-
-extension View {
-    /// A file named `.env` is a dot file, which the Mac's open panel hides
-    /// unless the user knows ⌘⇧. — so the import picker lists hidden files.
-    fileprivate func showingHiddenFilesInFileDialogs() -> some View {
-        if #available(iOS 17.0, macOS 14.0, *) {
-            return AnyView(fileDialogBrowserOptions(.includeHiddenFiles))
-        }
-        return AnyView(self)
-    }
 }
 
 extension EnvironmentVariablesView {

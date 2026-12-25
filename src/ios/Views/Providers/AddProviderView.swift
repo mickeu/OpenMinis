@@ -399,8 +399,23 @@ struct AddProviderView: View {
             }
             .macSheetFrame(minHeight: 420, idealHeight: 520)
         }
-        .fileImporter(isPresented: $showImportFile, allowedContentTypes: [.json]) { result in
-            handleImport(result)
+        // 自签环境下 SwiftUI .fileImporter 是 asCopy=false（书签就地访问），选 FileProvider
+        // 域里的文件时书签解析被拒（NSCocoaErrorDomain 257），delegate 拿到空数组、回调无反应；
+        // 改用 UIKit 的 asCopy=true 选择器（见 MinisDocumentPicker）。
+        .sheet(isPresented: $showImportFile) {
+            #if os(iOS)
+            MinisDocumentPicker(contentTypes: [.json]) { result in
+                showImportFile = false
+                switch result {
+                case .success(let urls):
+                    if let url = urls.first { handleImport(.success(url)) }
+                case .failure(let error):
+                    handleImport(.failure(error))
+                }
+            }
+            #else
+            EmptyView()
+            #endif
         }
         .alert(AppLocalized("Import"), isPresented: $showImportResult) {
             Button("OK") {
