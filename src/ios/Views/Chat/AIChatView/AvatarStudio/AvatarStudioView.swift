@@ -1,0 +1,308 @@
+//
+//  AvatarStudioView.swift
+//  Minis - settings
+//
+//  [T-avatar-ownclip] 头像工作室：你自己的视频（照 nanoMuse 的 OwnClip / NanoMuseOwnClip.swift）。
+//  6 个槽位：默认 + 5 个 mood（idle / working / waiting / happy / error）。
+//  规则同 nanoMuse：MP4 / MOV / M4V、H.264 或 HEVC、≤ 15 秒、≤ 30 MB、静音循环播放。
+//  文件只落本机 `memory/AvatarStudio/motion/own.{mp4,mov}` 与 `own-<mood>.{mp4,mov}`，
+//  不上云、不同步；查找顺序见 AvatarAutoLook.motionVideo（own-<mood> → own → 自动生成）。
+//
+
+import AVFoundation
+import CoreTransferable
+import PhotosUI
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+// MARK: - 槽位
+
+enum AvatarOwnClipSlot: String, CaseIterable, Identifiable {
+    case `default`, idle, working, waiting, happy, error
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .default: return AppLocalized("Default")
+        case .idle: return AppLocalized("Idle")
+        case .working: return AppLocalized("Working")
+        case .waiting: return AppLocalized("Waiting")
+        case .happy: return AppLocalized("Done")
+        case .error: return AppLocalized("Error")
+        }
+    }
+
+    /// nil = 默认槽（所有 mood 的兜底）。
+    var mood: AvatarMood? {
+        switch self {
+        case .default: return nil
+        case .idle: return .idle
+        case .working: return .working
+        case .waiting: return .waiting
+        case .happy: return .happy
+        case .error: return .error
+        }
+    }
+}
+
+// MARK: - 校验 / 落盘
+
+enum AvatarOwnClipError: LocalizedError {
+    case format
+    case tooLong
+    case tooLarge
+    case unreadable
+
+    var errorDescription: String? {
+        switch self {
+        case .format:
+            return AppLocalized("MP4 or MOV with H.264 or HEVC video only")
+        case .tooLong:
+            return AppLocalized("The clip is longer than 15 seconds")
+        case .tooLarge:
+            return AppLocalized("The clip is larger than 30 MB")
+        case .unreadable:
+            return AppLocalized("The video could not be read")
+        }
+    }
+}
+
+enum AvatarOwnClipStore {
+    static let maxSeconds: Double = 15
+    static let maxBytes: Int64 = 30 * 1024 * 1024
+    /// H.264 (avc1 / avc3) 与 HEVC (hvc1 / hev1)，与 nanoMuse 的 NanoMuseOwnClip.codecs 一致。
+    static let codecs: Set<String> = ["avc1", "avc3", "hvc1", "hev1"]
+    static let extents: Set<String> = ["mp4", "mov", "m4v"]
+
+    private static var dir: URL { AvatarAutoLook.motionDir }
+
+    static func baseName(_ slot: AvatarOwnClipSlot) -> String {
+        if let mood = slot.mood { return "own-" + mood.rawValue }
+        return "own"
+    }
+
+    static func fileURL(_ slot: AvatarOwnClipSlot) -> URL? {
+        let base = baseName(slot)
+        for ext in ["mp4", "mov", "m4v"] {
+            let url = dir.appendingPathComponent(base + "." + ext)
+            if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber,
+               size.intValue > 0 { return url }
+        }
+        return nil
+    }
+
+    private static func fourCC(_ code: FourCharCode) -> String {
+        let bytes: [UInt8] = [
+            UInt8((code >> 24) & 0xFF), UInt8((code >> 16) & 0xFF),
+            UInt8((code >> 8) & 0xFF), UInt8(code & 0xFF),
+        ]
+        return String(bytes: bytes, encoding: .ascii) ?? ""
+    }
+
+    /// 校验（格式 → 时长 → 体积，nanoMuse `check()` 的顺序）后把 source 拷进 motion/。
+    static func install(from source: URL, slot: AvatarOwnClipSlot) throws {
+        let scoped = source.startAccessingSecurityScopedResource()
+        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+
+        let ext = source.pathExtension.lowercased()
+        guard extents.contains(ext) else { throw AvatarOwnClipError.format }
+
+        let asset = AVURLAsset(url: source)
+        guard let track = asset.tracks(withMediaType: .video).first,
+              let desc = track.formatDescriptions.first else { throw AvatarOwnClipError.format }
+        let code = fourCC(CMFormatDescriptionGetMediaSubType(desc as! CMFormatDescription))
+        guard codecs.contains(code) else { throw AvatarOwnClipError.format }
+
+        let seconds = CMTimeGetSeconds(asset.duration)
+        guard seconds.isFinite, seconds > 0 else { throw AvatarOwnClipError.unreadable }
+        if seconds > maxSeconds + 0.99 { throw AvatarOwnClipError.tooLong }
+
+        let bytes = ((try? FileManager.default.attributesOfItem(atPath: source.path))?[.size] as? NSNumber)?.int64Value ?? 0
+        if bytes > maxBytes { throw AvatarOwnClipError.tooLarge }
+
+        let fm = FileManager.default
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        remove(slot)
+        try fm.copyItem(at: source, to: dir.appendingPathComponent(baseName(slot) + "." + ext))
+        NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
+    }
+
+    static func remove(_ slot: AvatarOwnClipSlot) {
+        let fm = FileManager.default
+        for ext in extents {
+            let url = dir.appendingPathComponent(baseName(slot) + "." + ext)
+            if fm.fileExists(atPath: url.path) { try? fm.removeItem(at: url) }
+        }
+    }
+}
+
+// MARK: - 相册选择：把 PhotosPicker 给的视频拷成临时文件
+
+struct AvatarOwnClipMovie: Transferable {
+    let url: URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { movie in
+            SentTransferredFile(movie.url)
+        } importing: { received in
+            let ext = received.file.pathExtension.isEmpty ? "mov" : received.file.pathExtension
+            let dst = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString + "." + ext)
+            try? FileManager.default.removeItem(at: dst)
+            try FileManager.default.copyItem(at: received.file, to: dst)
+            return AvatarOwnClipMovie(url: dst)
+        }
+    }
+}
+
+// MARK: - 界面
+
+struct AvatarStudioView: View {
+    @State private var files: [AvatarOwnClipSlot: URL] = [:]
+    @State private var errorMessage: String?
+    @State private var importing = false
+    @State private var photoSlot: AvatarOwnClipSlot?
+    @State private var photoItem: PhotosPickerItem?
+    @State private var showPhotoPicker = false
+    @State private var fileSlot: AvatarOwnClipSlot?
+    @State private var showFileImporter = false
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(AvatarOwnClipSlot.allCases) { slot in
+                    row(slot)
+                }
+            } header: {
+                Text(AppLocalized("Your own clip"))
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(AppLocalized("A short video of yours plays as the face at rest, and the other moods fall back to it. MP4 or MOV with H.264 or HEVC video, up to 15 seconds and 30 MB; it plays muted in a loop."))
+                    Text(AppLocalized("The clip stays on this phone. It is not uploaded to the cloud or synced to your other devices."))
+                }
+            }
+
+            if importing {
+                Section {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text(AppLocalized("Importing…")).foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            if let errorMessage {
+                Section {
+                    Text(errorMessage).font(.footnote).foregroundStyle(.red)
+                }
+            }
+        }
+        .navigationTitle(AppLocalized("Avatar Studio"))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { reload() }
+        .photosPicker(isPresented: $showPhotoPicker, selection: $photoItem, matching: .videos)
+        .onChange(of: photoItem) { item in
+            guard let item, let slot = photoSlot else { return }
+            Task { await importPicked(item, slot: slot) }
+        }
+        .fileImporter(isPresented: $showFileImporter,
+                      allowedContentTypes: Self.fileTypes,
+                      allowsMultipleSelection: false) { result in
+            guard let slot = fileSlot else { return }
+            switch result {
+            case .success(let urls):
+                if let url = urls.first { Task { await importFile(url, slot: slot) } }
+            case .failure(let error):
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    /// nanoMuse 的 containers：MP4 / MOV / M4V。
+    private static var fileTypes: [UTType] {
+        var types: [UTType] = [.mpeg4Movie, .quickTimeMovie, .movie]
+        if let m4v = UTType(filenameExtension: "m4v") { types.append(m4v) }
+        return types
+    }
+
+    private func row(_ slot: AvatarOwnClipSlot) -> some View {
+        HStack(spacing: 12) {
+            Text(slot.title)
+            Spacer(minLength: 8)
+            if files[slot] != nil {
+                Button(AppLocalized("Remove"), role: .destructive) { remove(slot) }
+                    .buttonStyle(.borderless)
+                Button(AppLocalized("Replace the clip")) { chooseFromPhotos(slot) }
+                    .buttonStyle(.borderless)
+            } else {
+                Button(AppLocalized("Choose a clip")) { chooseFromPhotos(slot) }
+                    .buttonStyle(.borderless)
+            }
+            Button(AppLocalized("Files")) { chooseFromFiles(slot) }
+                .buttonStyle(.borderless)
+        }
+    }
+
+    // MARK: - Actions
+
+    private func reload() {
+        var map: [AvatarOwnClipSlot: URL] = [:]
+        for slot in AvatarOwnClipSlot.allCases {
+            if let url = AvatarOwnClipStore.fileURL(slot) { map[slot] = url }
+        }
+        if map != files { files = map }
+    }
+
+    private func chooseFromPhotos(_ slot: AvatarOwnClipSlot) {
+        photoSlot = slot
+        photoItem = nil
+        showPhotoPicker = true
+    }
+
+    private func chooseFromFiles(_ slot: AvatarOwnClipSlot) {
+        fileSlot = slot
+        showFileImporter = true
+    }
+
+    private func remove(_ slot: AvatarOwnClipSlot) {
+        AvatarOwnClipStore.remove(slot)
+        errorMessage = nil
+        reload()
+        NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
+    }
+
+    @MainActor
+    private func importPicked(_ item: PhotosPickerItem, slot: AvatarOwnClipSlot) async {
+        importing = true
+        errorMessage = nil
+        defer {
+            importing = false
+            photoItem = nil
+        }
+        do {
+            guard let movie = try await item.loadTransferable(type: AvatarOwnClipMovie.self) else {
+                throw AvatarOwnClipError.unreadable
+            }
+            try AvatarOwnClipStore.install(from: movie.url, slot: slot)
+            try? FileManager.default.removeItem(at: movie.url)
+            reload()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func importFile(_ url: URL, slot: AvatarOwnClipSlot) async {
+        importing = true
+        errorMessage = nil
+        defer { importing = false }
+        do {
+            try AvatarOwnClipStore.install(from: url, slot: slot)
+            reload()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}

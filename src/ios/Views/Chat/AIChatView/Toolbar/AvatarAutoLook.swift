@@ -140,12 +140,17 @@ final class AvatarAutoLook: ObservableObject {
     }
 
     /// `motion/<mood>.mp4` 或 `.mov`（ProRes 4444 带 alpha 的透明视频）；没有返回 nil。
+    /// [T-avatar-ownclip] 先看用户自己上传的 clip（nanoMuse OwnClip 同款）：
+    /// `motion/own-<mood>.*` → `motion/own.*` → 自动生成的 `motion/<mood>.*`。
+    static var motionDir: URL { studioDir.appendingPathComponent("motion", isDirectory: true) }
+
     static func motionVideo(_ mood: AvatarMood) -> URL? {
-        let dir = studioDir.appendingPathComponent("motion", isDirectory: true)
-        for ext in ["mp4", "mov"] {
-            let url = dir.appendingPathComponent(mood.rawValue + "." + ext)
-            if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber,
-               size.intValue > 0 { return url }
+        for name in ["own-" + mood.rawValue, "own", mood.rawValue] {
+            for ext in ["mp4", "mov", "m4v"] {
+                let url = motionDir.appendingPathComponent(name + "." + ext)
+                if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber,
+                   size.intValue > 0 { return url }
+            }
         }
         return nil
     }

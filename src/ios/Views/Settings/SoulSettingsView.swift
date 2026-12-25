@@ -38,6 +38,15 @@ struct SoulSettingsView: View {
                 previewCard
             }
 
+            // [T-avatar-ownclip] 头像工作室：6 槽位可自传视频（照 nanoMuse 的 OwnClip）。
+            Section {
+                NavigationLink {
+                    AvatarStudioView()
+                } label: {
+                    Label(AppLocalized("Avatar Studio"), systemImage: "person.crop.circle")
+                }
+            }
+
             Section(AppLocalized("Identity")) {
                 LabeledContent(AppLocalized("Name")) {
                     SettingsFormField("Minis", text: $name, name: Text(AppLocalized("Name")))
