@@ -64,7 +64,7 @@ struct ChatNavAvatar: View {
                         Image(uiImage: moodImage)
                             .resizable()
                             .scaledToFit()
-                            .id("mood-" + mood.rawValue)
+                            .id("mood-" + mood.rawValue + "-" + String(moodGeneration))
                     } else {
                         SoulIconView(icon: icon, size: size * 0.875, cornerRadius: size / 2)
                             .id("icon-" + icon)
