@@ -10,9 +10,6 @@
 //
 
 import SwiftUI
-import UIKit
-import Combine
-import UniformTypeIdentifiers
 
 // MARK: - V3 Bridged Cell Views (no GeometryReader)
 
@@ -25,7 +22,6 @@ import UniformTypeIdentifiers
 struct BridgedAssistantHeaderV3: View {
     @ObservedObject var message: ChatMessage
     var maxWidth: CGFloat = 0
-    @State private var soulMeta: SoulMetadata = SoulDiag.metadataForUI("BridgedAssistantHeaderV3.init")
     /// [T-ios-assistant-header-open-soul] Injected, NOT read from the
     /// environment.
     ///
@@ -39,25 +35,9 @@ struct BridgedAssistantHeaderV3: View {
     var onOpenSoulSettings: (() -> Void)?
     var body: some View {
         HStack(spacing: 6) {
-            // [T-soul-custom-icon] Honours a user-chosen emoji or image;
-            // falls back to the gradient sparkle when unset, so headers for
-            // users who never customized are pixel-identical to before.
-            // The icon is square by construction (SoulIconImage.encode
-            // crops), so an image cannot make this row taller than a glyph
-            // does. At 22pt it now exceeds the .body cap-height beside it,
-            // so it — not the text — sets the row height; the estimated
-            // height seed below was re-measured to match.
-            SoulIconView(
-                icon: soulMeta.icon,
-                size: 22,
-                sparkleGradient: LinearGradient(
-                    colors: [Color(red: 0.72, green: 0.69, blue: 0.59),
-                             Color(red: 0.6, green: 0.6, blue: 0.55)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                cornerRadius: 5
-            )
+            // 与顶部大头像同一套逻辑（ChatNavAvatar）：自己的 clip → 自动换装产物 →
+            // App 内置那一套 → soul.icon，视频会动，只是尺寸小（22pt）。
+            ChatNavAvatar(size: 22, onTap: onOpenSoulSettings)
             // [T-avatar-nav] 头像旁边不再显示名字（SOUL name 只留在设置/改名里）。
         }
         // 名字去掉后只剩 22pt 图标：把可点区域补回 44pt 宽（高度不变，不挪动消息排版）。
@@ -88,9 +68,6 @@ struct BridgedAssistantHeaderV3: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(AppLocalized("Open Soul settings"))
         .accessibilityHint(AppLocalized("Change the assistant's name, icon and personality"))
-        .onReceive(NotificationCenter.default.publisher(for: .soulMdChanged)) { _ in
-            soulMeta = SoulDiag.metadataForUI("BridgedAssistantHeaderV3.onReceive")
-        }
         .padding(.top, 4)
         .padding(.bottom, 0)
         .frame(maxWidth: .infinity, alignment: .leading)

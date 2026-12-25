@@ -22,8 +22,10 @@ import SwiftUI
 import UIKit
 
 struct ChatNavAvatar: View {
-    /// 直径（pt）：会话页顶部大头像 44–76（默认 76，见 ChatBigFaceHeader）。
+    /// 直径（pt）：会话页顶部大头像 44–76（默认 76，见 ChatBigFaceHeader）；消息头小头像 22。
     var size: CGFloat = 32
+    /// 给了就由调用方处理点击（消息头小头像 → 打开 Soul 设置）；nil 时点击弹头像工作室。
+    var onTap: (() -> Void)? = nil
     @EnvironmentObject private var vm: AIChatViewModel
     @ObservedObject private var asks = UserAskCenter.shared
     @State private var icon: String = SoulMetadata.default.icon
@@ -40,8 +42,9 @@ struct ChatNavAvatar: View {
     @State private var showStudio = false
 
 
-    private let tick = Timer.publish(every: 300, on: .main, in: .common).autoconnect()
-    private let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    /// 所有头像实例共用一个发布者：消息头里每个回合都有一个小头像，逐实例建 Timer 太浪费。
+    private static let tick = Timer.publish(every: 300, on: .main, in: .common).autoconnect()
+    private static let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     /// 减弱动态效果：静图的呼吸/摆动全停（视频 clip 自己带动作）。
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -80,7 +83,9 @@ struct ChatNavAvatar: View {
             .offset(y: stillBob)
             .opacity(appeared ? 1 : 0)
         .contentShape(Circle())
-        .onTapGesture { showStudio = true }
+        .onTapGesture {
+            if let onTap { onTap() } else { showStudio = true }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(AppLocalized("Avatar Studio"))
@@ -104,10 +109,10 @@ struct ChatNavAvatar: View {
             moodGeneration &+= 1
             refreshMood(animated: true)
         }
-        .onReceive(tick) { _ in
+        .onReceive(Self.tick) { _ in
             AvatarAutoLook.shared.checkIfNeeded()
         }
-        .onReceive(second) { _ in
+        .onReceive(Self.second) { _ in
             // 正在播的视频文件被外部删掉（例如「文件」App 删了 motion/own.mp4）：
             // 每秒对一次存在性，失效就立刻重算（回落到默认视频 / 静图）。
             if let u = motionURL, !FileManager.default.fileExists(atPath: u.path) {
