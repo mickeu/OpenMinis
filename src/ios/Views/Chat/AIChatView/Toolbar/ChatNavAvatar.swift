@@ -41,18 +41,6 @@ struct ChatNavAvatar: View {
     @State private var happyUntil = Date.distantPast
     @State private var showStudio = false
 
-    /// nanoMuse 的 `NanoMuseTones.disc`（浅 #F1EFEB；暗色用深灰）。
-    private static let discColor: Color = {
-        #if canImport(UIKit)
-        return Color(uiColor: UIColor { tc in
-            tc.userInterfaceStyle == .dark
-                ? UIColor(white: 0.22, alpha: 1)
-                : UIColor(red: 0.945, green: 0.937, blue: 0.922, alpha: 1)
-        })
-        #else
-        return Color(red: 0.945, green: 0.937, blue: 0.922)
-        #endif
-    }()
 
     private let tick = Timer.publish(every: 300, on: .main, in: .common).autoconnect()
     private let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -63,14 +51,10 @@ struct ChatNavAvatar: View {
 
     var body: some View {
         ZStack {
-                // iOS 26 液态玻璃（与全局一致）：玻璃画在内容下面，老系统仍是原来的实色圆盘。
-                if #available(iOS 26.0, *) {
-                    Color.clear
-                        .frame(width: size, height: size)
-                        .glassEffect(.regular, in: .circle)
-                } else {
-                    Circle().fill(Self.discColor)
-                }
+                // 全局液态玻璃：仓库统一的 floatingGlass（iOS 26 glassEffect，<26 thinMaterial）。
+                Color.clear
+                    .frame(width: size, height: size)
+                    .floatingGlass(Circle())
                 Group {
                     if let motionURL {
                         AvatarMotionView(url: motionURL)
