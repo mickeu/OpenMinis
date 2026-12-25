@@ -713,7 +713,7 @@ final class ViewModelCache {
     /// Mark a cached session as having stale messages (e.g. iCloud merged
     /// new MessageV2 rows into SQLite). No-op when the session has no
     /// cached VM. When the session IS the foreground-visible one,
-    /// `.cloudSyncDidFetchChanges` already drove an in-place reload via
+    /// the session-list refresh already drove an in-place reload via
     /// `reloadMessagesFromDB`, so this only matters for background
     /// sessions opened later (T-inbound-message-cached-vm-stale).
     func markStale(sessionId: String) {

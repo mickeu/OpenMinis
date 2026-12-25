@@ -277,6 +277,7 @@
 		E5D00003 /* ModelEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D00013 /* ModelEntry.swift */; };
 		E5D00004 /* ModelGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D00014 /* ModelGroup.swift */; };
 		E5D00005 /* ProviderConfigStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D00015 /* ProviderConfigStore.swift */; };
+		E5LCL001 /* ProviderConfig+LocalOnly.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5LCL002 /* ProviderConfig+LocalOnly.swift */; };
 		E5D00006 /* ModelGroupRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D00016 /* ModelGroupRouter.swift */; };
 		E5D00007 /* ProviderMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D00017 /* ProviderMigration.swift */; };
 		E5D00008 /* ModelsDevAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D00018 /* ModelsDevAPI.swift */; };
@@ -1084,6 +1085,7 @@
 		E5D00013 /* ModelEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelEntry.swift; sourceTree = "<group>"; };
 		E5D00014 /* ModelGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelGroup.swift; sourceTree = "<group>"; };
 		E5D00015 /* ProviderConfigStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderConfigStore.swift; sourceTree = "<group>"; };
+		E5LCL002 /* ProviderConfig+LocalOnly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ProviderConfig+LocalOnly.swift"; sourceTree = "<group>"; };
 		E5D00016 /* ModelGroupRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelGroupRouter.swift; sourceTree = "<group>"; };
 		E5D00017 /* ProviderMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderMigration.swift; sourceTree = "<group>"; };
 		E5D00018 /* ModelsDevAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelsDevAPI.swift; sourceTree = "<group>"; };
@@ -1859,6 +1861,7 @@
 				E5SUB0010 /* SubAgentStore.swift */,
 				E5TWS002 /* ThinkingRuleResolver.swift */,
 				E5D00015 /* ProviderConfigStore.swift */,
+				E5LCL002 /* ProviderConfig+LocalOnly.swift */,
 				E5D00199 /* ProviderConfigDB.swift */,
 				E5D00016 /* ModelGroupRouter.swift */,
 				E5DA0002 /* VisionGroupResolver.swift */,
@@ -3545,6 +3548,7 @@
 				E5TWR001 /* ThinkingRule.swift in Sources */,
 				E5TWS001 /* ThinkingRuleResolver.swift in Sources */,
 				E5D00005 /* ProviderConfigStore.swift in Sources */,
+				E5LCL001 /* ProviderConfig+LocalOnly.swift in Sources */,
 				E5D00099 /* ProviderConfigDB.swift in Sources */,
 				E5D00006 /* ModelGroupRouter.swift in Sources */,
 				E5DA0001 /* VisionGroupResolver.swift in Sources */,

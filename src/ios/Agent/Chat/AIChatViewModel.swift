@@ -214,14 +214,6 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// Short unique ID for this ViewModel instance (for debugging lifecycle).
     let vmInstanceId = UUID().uuidString.prefix(6)
 
-    /// [T-deferred-sync-reload] Set to true when a
-    /// `.cloudSyncDidFetchChanges` notification fires WHILE
-    /// `isProcessing == true`. The `$isProcessing` sink drains it on
-    /// the false-edge by replaying exactly one `reloadMessagesFromDB`
-    /// so the user sees the post-send DB state without waiting for the
-    /// next 60s sync timer.
-    var pendingSyncReloadOnIdle = false
-
     /// Cancellable for tracking `isProcessing` → `SessionActivityTracker`.
     private var activityTrackingCancellable: AnyCancellable?
     private var captureSuppressCancellable: AnyCancellable?
@@ -229,8 +221,6 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     private var voiceStateCancellable: AnyCancellable?
     /// Observer for font-size changes to invalidate cached attributed strings.
     private var fontChangeObserver: Any?
-    /// Observer for iCloud sync changes to reload messages.
-    private var syncChangeObserver: Any?
     /// Observer for group binding changes to update in-memory context limit.
     /// Observer that releases the post-stop sync hold when the app backgrounds.
     private var bgHintBackgroundObserver: Any?
@@ -377,53 +367,6 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             }
         }
 
-        syncChangeObserver = NotificationCenter.default.addObserver(
-            forName: .cloudSyncDidFetchChanges, object: nil, queue: .main
-        ) { [weak self] note in
-            guard let self, let sid = self.sessionId else { return }
-            // [T-sync-reload-scope] Skip batches that did not touch this
-            // conversation's messages (provider entries, session files,
-            // other sessions). A post without scope info still reloads.
-            if !CloudSyncChangeScope.shouldReload(sessionId: sid, userInfo: note.userInfo) { return }
-            // Only the foreground-visible VM reacts. ViewModelCache holds
-            // every session the user has ever opened in this launch, and
-            // each instance is a notification subscriber — without this
-            // gate, one inbound batch fans out into N concurrent
-            // reloadMessagesFromDB calls, each of which loadMessages-es
-            // its session (potentially thousands of rows + JSON decode).
-            // The hidden VMs catch up on their own via the
-            // AIChatView.onAppear REUSING branch, which already does the
-            // same hash+count comparison before reloading.
-            if Self.activeSessionId != sid { return }
-            // [T-deferred-sync-reload] If a send is in flight, don't
-            // reload mid-stream — that would re-snapshot messages and
-            // could clobber the streaming assistant block / hide the
-            // "Minis is thinking" indicator. Flip a flag instead; the
-            // $isProcessing observer below picks it up and replays one
-            // reload as soon as the send completes. This avoids waiting
-            // the full sync-timer cycle (~60s) for the next refresh.
-            if self.isProcessing {
-                self.pendingSyncReloadOnIdle = true
-                logger.info("[ReloadTrace] DEFER reason=cloudSyncDidFetchChanges sid=\(sid.prefix(8)) isProcessing=true — will reload on idle")
-                return
-            }
-            // [T-scroll-sync-defer] A reload mid-fling either costs frames (hash
-            // check) or re-snapshots the list under the user's finger; run it
-            // once the list is still.
-            // Re-check the gates above when it finally runs: a send may have
-            // started, or the user may have left, in the meantime.
-            ChatScrollActivity.runWhenStill("chat.syncReload.\(sid)") { [weak self] in
-                guard let self, self.sessionId == sid, Self.activeSessionId == sid else { return }
-                if self.isProcessing {
-                    self.pendingSyncReloadOnIdle = true
-                    return
-                }
-                Task { @MainActor in
-                    await self.reloadMessagesFromDB(reason: "cloudSyncDidFetchChanges")
-                }
-            }
-        }
-
         activityTrackingCancellable = $isProcessing
             .removeDuplicates()
             .sink { [weak self] processing in
@@ -507,16 +450,6 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                         SessionActivityTracker.shared.setInactive(did, source: src + " (stray draftId)")
                     }
                     self.browserTabPool.releaseAllTabs()
-                    // [T-deferred-sync-reload] Drain any sync reloads that
-                    // arrived during the send so the UI catches up with the DB
-                    // now that the stream finished.
-                    if self.pendingSyncReloadOnIdle, let sid = self.sessionId {
-                        self.pendingSyncReloadOnIdle = false
-                        logger.info("[ReloadTrace] DRAIN reason=isProcessing→false sid=\(sid.prefix(8)) — replaying deferred sync reload")
-                        Task { @MainActor in
-                            await self.reloadMessagesFromDB(reason: "deferredSyncReloadOnIdle")
-                        }
-                    }
                 }
             }
 
@@ -573,9 +506,6 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // main actor during normal flow so we can read it here safely.
         logger.info("🔄SESSION [vm=\(vmId)] deinit lastKnown: \(self._deinitSnapshot)")
         if let observer = fontChangeObserver {
-            NotificationCenter.default.removeObserver(observer)
-        }
-        if let observer = syncChangeObserver {
             NotificationCenter.default.removeObserver(observer)
         }
         if let observer = bgHintBackgroundObserver {
@@ -756,15 +686,6 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         didSet {
             _deinitSnapshot = "isProcessing=\(isProcessing) session=\(sessionId ?? "nil") draft=\(draftId ?? "nil")"
             if isProcessing && !oldValue {
-                // [T-ios-defer-icloud-sync-after-stop] A new turn supersedes any
-                // pending post-stop hold; clear it WITHOUT a catch-up sync (the
-                // new turn re-pauses sync via setSyncSendDeferred anyway).
-                if postStopSyncHoldUntil != nil {
-                    postStopSyncHoldUntil = nil
-                    postStopSyncHoldTimer?.invalidate()
-                    postStopSyncHoldTimer = nil
-                    logger.info("[SyncHold] CLEAR — new turn started, superseding post-stop hold")
-                }
                 // Begin watching for main-thread hangs while streaming is
                 // active. Captures a backtrace whenever the main runloop
                 // doesn't drain for >1s, plus a snapshot of streamed text
@@ -916,13 +837,6 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     logger.info("[BlocksLost] DETACHED loop end — posting reload for sid=\(sid.prefix(8)) (active=\(Self.activeSessionId?.prefix(8) ?? "nil"))")
                     NotificationCenter.default.post(name: .sessionAgentLoopDidEnd, object: sid)
                 }
-                // Also drain any skill-filesystem rescan that the AI's
-                // shell tools may have queued during this turn. We hold
-                // the rescan off the hot path so it runs once at quiet
-                // time, not interleaved with every iSH write event.
-                if #available(iOS 17.0, *) {
-                    SkillFilesystemNotifier.shared.drainIfDirty(reason: "agent turn finished")
-                }
             }
         }
     }
@@ -963,29 +877,6 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                         source: isRedetectingInterruptedTail ? .redetect : .push)
                 } else {
                     SessionBadgeStore.shared.remove(.paused, for: sid)
-                }
-            }
-            // [T-ios-cancel-reload-overwrite] reloadMessagesFromDB defers a
-            // sync reload while `canResume` is true and the in-memory candidate
-            // holds unpersisted interrupted content (so the reload can't
-            // overwrite it). Once the interrupted state clears (Resume finished
-            // / a normal turn completed and persisted everything), replay the
-            // deferred reload so iCloud-synced changes finally land.
-            if oldValue && !canResume && pendingSyncReloadOnIdle, let sid = sessionId {
-                // [T-ios-retry-usermsg-vanish] Don't replay the deferred reload
-                // if canResume is being cleared as the FIRST step of a retry
-                // truncation — the reload would race the in-flight
-                // messages/DB truncation and can drop the retried user message
-                // from the UI. Leave pendingSyncReloadOnIdle armed; the retry's
-                // own completion (isProcessing→false) drains it safely.
-                if isTruncatingForRetry {
-                    logger.info("[ReloadTrace] SKIP reason=canResume→false sid=\(sid.prefix(8)) — retry truncation in progress; deferred reload stays armed")
-                } else {
-                    pendingSyncReloadOnIdle = false
-                    logger.info("[ReloadTrace] DRAIN reason=canResume→false sid=\(sid.prefix(8)) — replaying deferred sync reload after interrupted state cleared")
-                    Task { @MainActor [weak self] in
-                        await self?.reloadMessagesFromDB(reason: "deferredAfterResumeCleared")
-                    }
                 }
             }
         }

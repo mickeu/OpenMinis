@@ -26,6 +26,8 @@ extension Notification.Name {
     /// [FEAT-261108-03] Posted on the main queue when a chat is cleared
     /// (`clearChat`). `object` is the session id.
     static let chatSessionDidClear = Notification.Name("ChatStore.chatSessionDidClear")
+    /// Local session-list refresh (backup import, debug RPC, manual edits).
+    static let sessionListDidChange = Notification.Name("ChatStore.sessionListDidChange")
 }
 
 private let memDiagLogger = AppLogger(category: "MemDiag")

@@ -1521,7 +1521,7 @@ extension BackupImporter {
         if categories.contains(.chats) {
             // One batch signal is enough to refresh everything chat-related.
             await MainActor.run {
-                NotificationCenter.default.post(name: .cloudSyncDidFetchChanges, object: nil)
+                NotificationCenter.default.post(name: .sessionListDidChange, object: nil)
             }
         }
     }

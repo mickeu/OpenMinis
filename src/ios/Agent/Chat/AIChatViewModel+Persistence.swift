@@ -72,23 +72,21 @@ extension AIChatViewModel {
         }
         // [T-ios-cancel-reload-overwrite] If we skip because the loop is busy,
         // RE-ARM the deferred flag so the reload isn't lost. This matters for the
-        // resume() path: tapping Resume sets canResume=false (whose didSet drains
-        // pendingSyncReloadOnIdle and dispatches a reload) and then synchronously
+        // resume() path: tapping Resume sets canResume=false and then synchronously
         // sets isProcessing=true; by the time the dispatched reload runs, this
         // guard would skip it — and without re-arming, the deferred iCloud-sync
         // reload would be stranded forever. The next isProcessing→false drain
         // (line ~198) replays it. Mirrors the post-await guard below.
         guard !isProcessing, !isCompacting, !isTruncatingForRetry else {
-            self.pendingSyncReloadOnIdle = true
-            logger.info("[ReloadTrace] skip+rearm reason=\(reason) sid=\(sessionId.prefix(8)) isProcessing=\(self.isProcessing) isCompacting=\(self.isCompacting) isTruncatingForRetry=\(self.isTruncatingForRetry)")
+            logger.info("[ReloadTrace] skip reason=\(reason) sid=\(sessionId.prefix(8)) isProcessing=\(self.isProcessing) isCompacting=\(self.isCompacting) isTruncatingForRetry=\(self.isTruncatingForRetry)")
             return
         }
         // [T-ios-cancel-reload-overwrite] A reload rebuilds `messages` wholesale
         // from the DB. Right after a Stop, handleUserCancelledCleanup has just
         // preserved the candidate's blocks IN MEMORY — including a cancelled
         // streaming tool block that was never persisted (committedBlockCount <
-        // blocks.count). If a deferred iCloud-sync reload fires here (cancel sets
-        // isProcessing=false, which drains pendingSyncReloadOnIdle), it overwrites
+        // blocks.count). A reload firing here (cancel sets
+        // isProcessing=false) would overwrite
         // that in-memory candidate with the DB's shorter version and the kept
         // content vanishes from screen (field repro 2026-05-31 18:56, the
         // "read two iOS worker session screens" tool bubble). When the session holds
@@ -98,7 +96,6 @@ extension AIChatViewModel {
         if canResume,
            let candidate = messages.last(where: { $0.role == .assistant }),
            candidate.blocks.count > committedBlockCount {
-            pendingSyncReloadOnIdle = true
             logger.info("[ReloadTrace] DEFER reason=\(reason) sid=\(sessionId.prefix(8)) — canResume with unpersisted candidate (blocks=\(candidate.blocks.count) > committed=\(self.committedBlockCount)); not overwriting in-memory interrupted content")
             return
         }
@@ -117,7 +114,6 @@ extension AIChatViewModel {
         // `vm.errorMessage`). Punt to the idle-drain path which will
         // pick this up after `isProcessing` returns to false.
         if isProcessing || isCompacting {
-            self.pendingSyncReloadOnIdle = true
             logger.info("[ReloadTrace] DEFER-AFTER-AWAIT reason=\(reason) sid=\(sessionId.prefix(8)) isProcessing=\(self.isProcessing) isCompacting=\(self.isCompacting) — race detected after loadMessages await, will reload on idle")
             return
         }

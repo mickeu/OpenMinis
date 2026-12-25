@@ -1143,7 +1143,7 @@ struct ContentView: View {
             didInitialLoad = true
             fetchAlarmsIfNeeded()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .cloudSyncDidFetchChanges)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .sessionListDidChange)) { _ in
             // [T-ios-state-publish-offmain-crash] cloud-sync fetch fires off-main;
             // force the @State write onto the main thread.
             Task { @MainActor in
@@ -1241,7 +1241,7 @@ struct ContentView: View {
             // hangs ~1.5s. So DELAY the outgoing-preview refresh well past the
             // incoming load (which completes in ~50-150ms) instead of racing it
             // onto the actor. Content changes are already covered by
-            // .sessionDidUpdate / .sessionDidCreate / .cloudSyncDidFetchChanges
+            // .sessionDidUpdate / .sessionDidCreate / .sessionListDidChange
             // / pin / delete / edit, so this delayed refresh is belt-and-braces.
             if hadOutgoingRealSession {
                 scheduleOutgoingPreviewRefresh()

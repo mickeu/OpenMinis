@@ -106,7 +106,7 @@ extension ContentView {
                 // build 309). The driver now lives on the stable
                 // `sessionList(useNavigationLinks:)` body (identity-stable across the
                 // sidebar lifetime) as a `.task` async loop, not a Combine timer sink
-                // (see migrationSubtitleLoop, T-ios-migration-timer-sessionlist-uaf-crash);
+                // (T-ios-migration-timer-sessionlist-uaf-crash);
                 // this Text only READS the `migrationSubtitle` @State.
 
                 // [T-ios-ipad-sidebar-title-offcentre] Claim the width the bar

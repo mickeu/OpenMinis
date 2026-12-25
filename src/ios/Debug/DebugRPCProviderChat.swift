@@ -1937,7 +1937,7 @@ enum DebugRPCChat {
     /// without waiting for an unrelated refresh trigger.
     private static func notifySessionListChanged() async {
         await MainActor.run {
-            NotificationCenter.default.post(name: .cloudSyncDidFetchChanges, object: nil)
+            NotificationCenter.default.post(name: .sessionListDidChange, object: nil)
         }
     }
 
