@@ -2,20 +2,33 @@
 //  AvatarAutoLook.swift
 //  Minis - chat page (AIChatView)
 //
-//  [T-avatar-autolook] 按时间自动换装（自签包没有天气权限，所以只按时段）。
-//  每个时段（早/午/晚/深夜）生成一次新 look：
-//    - 模型：agent loop 里带 image_output 的模型；当前头像是图片时优先带
-//      image_input 的（真实照片走图生图，保持同一个人，只换装/换姿态）
-//    - 姿态：站立 / 坐下 / 工作带电脑，按时段轮换，全套三种都有
-//    - 生成后用 Vision 前景实例蒙版抠出透明底 PNG（iOS 17+，失败退回原图）
-//    - 经 SoulIconImage.encode 写回 soul.icon（SoulStore.save → .soulMdChanged）
-//  触发点：ChatNavAvatar onAppear / 5 分钟定时器 / 前台回来。
+//  [T-avatar-autolook] 两层换装（Muse 的时间轴 × nanoMuse 的 mood 轴）：
+//  - 时间轴（look / 穿什么）：按时段（早/午/晚/深夜）生成新 look，整套服装/配饰主题随时段变。
+//    自签包没有天气权限，所以只按时间（用户确认：只能按时间换装）。
+//  - mood 轴（姿态 / 什么动作）：每个 look 生成 5 张工作姿态图
+//    idle 待命 / working 戴耳机坐电脑前工作 / waiting 水晶球等待 /
+//    happy 抱星星开心 / error 流汗抱歉（nanoMuse 的固定 5 态，prompt 同一套）。
+//    ChatNavAvatar 按会话状态（vm.isProcessing / 等用户回答 / 报错 / 刚完成）切图。
+//  生成：agent loop 里 image_output 模型；当前头像是图片时优先 image_input 的
+//  （真实照片走图生图，保持同一个人只换装/换姿势）。生成后用 Vision 前景蒙版抠透明底 PNG。
+//  落盘：memory/AvatarStudio/state.json，moods/<mood>.png；idle 经 SoulIconImage.encode
+//  写回 soul.icon（SoulStore.save → .soulMdChanged）。
 //
 
 import SwiftUI
 import UIKit
 import Vision
 import CoreImage
+
+/// nanoMuse 的固定 5 个 State/姿态（`NanoMuseMood`）。
+enum AvatarMood: String, CaseIterable {
+    case idle, working, waiting, happy, error
+}
+
+extension Notification.Name {
+    /// 新 look 的各 mood 姿态图落盘后发出（ChatNavAvatar 重读）。
+    static let avatarMoodsChanged = Notification.Name("MinisAvatarMoodsChanged")
+}
 
 @MainActor
 final class AvatarAutoLook: ObservableObject {
@@ -24,10 +37,13 @@ final class AvatarAutoLook: ObservableObject {
     @Published private(set) var isWorking = false
     @Published private(set) var lastError: String?
 
-    private let dir = AIChatViewModel.minisMemoryPersistentDir
-        .appendingPathComponent("AvatarStudio", isDirectory: true)
-    private var stateURL: URL { dir.appendingPathComponent("state.json") }
-    private var looksDir: URL { dir.appendingPathComponent("looks", isDirectory: true) }
+    private static var studioDir: URL {
+        AIChatViewModel.minisMemoryPersistentDir
+            .appendingPathComponent("AvatarStudio", isDirectory: true)
+    }
+    private static var moodsDir: URL { studioDir.appendingPathComponent("moods", isDirectory: true) }
+    private var stateURL: URL { Self.studioDir.appendingPathComponent("state.json") }
+    private var looksDir: URL { Self.studioDir.appendingPathComponent("looks", isDirectory: true) }
 
     struct State: Codable {
         var lastSlotKey: String?
@@ -37,7 +53,6 @@ final class AvatarAutoLook: ObservableObject {
 
     struct Slot {
         let key: String
-        let pose: String
         let theme: String
     }
 
@@ -58,34 +73,67 @@ final class AvatarAutoLook: ObservableObject {
         }
     }
 
-    // MARK: - 时段 + 姿态
+    // MARK: - 时间轴（look）
 
     static func currentSlot(now: Date = Date(), calendar: Calendar = .current) -> Slot {
         let c = calendar.dateComponents([.year, .month, .day, .hour], from: now)
         let hour = c.hour ?? 12
         let day = String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
         let kind: String
-        let pose: String
         let theme: String
         switch hour {
         case 5..<11:
             kind = "morning"
-            pose = "站立"
-            theme = "清晨出门的站立造型：浅色外套、清爽配饰，晨光气色"
+            theme = "清晨出门的通勤造型：浅色外套、清爽配饰，晨光气色"
         case 11..<17:
             kind = "afternoon"
-            pose = "坐下"
-            theme = "午后休闲的坐姿造型：放松的日常穿搭，明亮舒适"
+            theme = "午后休闲的造型：放松的日常穿搭，明亮舒适"
         case 17..<22:
             kind = "evening"
-            pose = "工作带电脑"
-            theme = "傍晚工作的造型：坐在桌前、面前一台笔记本电脑，专注的办公穿搭"
+            theme = "傍晚办公的造型：利落的办公穿搭，专注干练"
         default:
             kind = "night"
-            pose = "坐下"
-            theme = "深夜居家的坐姿造型：舒适的家居服，温柔的夜灯氛围"
+            theme = "深夜居家的造型：舒适的家居服，温柔的夜灯氛围"
         }
-        return Slot(key: day + "-" + kind, pose: pose, theme: theme)
+        return Slot(key: day + "-" + kind, theme: theme)
+    }
+
+    // MARK: - mood 轴（姿态，nanoMuse 的 5 态）
+
+    /// 保持同一角色的前缀（nanoMuse `NanoMuseAvatarPrompts.mood` 的 keep 句）。
+    private static let keepCharacter = "Keep this exact character: same face, colours, outfit, art style, "
+        + "proportions, framing, camera angle and pure white background. Change only the pose and props described. "
+
+    /// 每张姿态图的追加描述（nanoMuse 原文）。
+    static func moodPrompt(_ mood: AvatarMood) -> String {
+        switch mood {
+        case .idle:
+            return "Full body, standing, facing the viewer, centred, whole figure visible with margin on all sides, "
+                + "friendly expression, pure white background, soft ground shadow only. "
+                + "Square composition. No text, no watermark, no border, one character only."
+        case .working:
+            return keepCharacter
+                + "It now wears over-ear headphones and sits typing on a small open laptop in front of it, "
+                + "focused and content, a faint glow from the screen on its face."
+        case .waiting:
+            return keepCharacter
+                + "It now holds a small glowing crystal ball in both hands at chest height and gazes into it "
+                + "with wide curious eyes, waiting for an answer."
+        case .happy:
+            return keepCharacter
+                + "It is now celebrating, hugging a big glowing yellow five-pointed star, eyes closed with a wide smile. "
+                + "Same white background; no confetti, no night sky, no extra decoration."
+        case .error:
+            return keepCharacter
+                + "It now looks sheepish and apologetic, a small sweat drop beside its head, "
+                + "one hand behind its head, shoulders slightly raised."
+        }
+    }
+
+    /// 当前 look 的某个 mood 姿态图；idle 走 soul.icon，返回 nil 让调用方回退。
+    static func moodImage(_ mood: AvatarMood) -> UIImage? {
+        guard mood != .idle else { return nil }
+        return UIImage(contentsOfFile: moodsDir.appendingPathComponent(mood.rawValue + ".png").path)
     }
 
     // MARK: - 状态
@@ -97,7 +145,7 @@ final class AvatarAutoLook: ObservableObject {
     }
 
     private func saveState(_ s: State) {
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: Self.studioDir, withIntermediateDirectories: true)
         if let data = try? JSONEncoder().encode(s) {
             try? data.write(to: stateURL, options: .atomic)
         }
@@ -119,13 +167,28 @@ final class AvatarAutoLook: ObservableObject {
         Task { @MainActor in
             defer { isWorking = false }
             do {
-                let png = try await Self.generateLookPNG(
-                    theme: slot.theme,
-                    reference: Self.currentIconPNG(),
-                    destination: looksDir
-                )
-                let transparent = Self.removingBackground(png) ?? png
-                guard let image = UIImage(data: transparent) else { throw AvatarLookError.unreadable }
+                let idlePNG = try await Self.generateIdlePNG(theme: slot.theme,
+                                                             reference: Self.currentIconPNG(),
+                                                             destination: looksDir)
+                let transparentIdle = Self.removingBackground(idlePNG) ?? idlePNG
+                // 先写各 mood 姿态图（图生图，走同一张 idle 作参考；无 image_input 就跳过）。
+                if let entry = Self.editableEntry() {
+                    let ref = Self.removingBackground(Self.currentIconPNG() ?? idlePNG) ?? idlePNG
+                    try? FileManager.default.createDirectory(at: Self.moodsDir, withIntermediateDirectories: true)
+                    for mood in [AvatarMood.working, .waiting, .happy, .error] {
+                        let prompt = "以这张图片里的同一角色为参考，只改姿势和道具：" + Self.moodPrompt(mood)
+                        if let png = try? await Self.callImageModel(prompt: prompt,
+                                                                    reference: ref,
+                                                                    entry: entry,
+                                                                    destination: Self.moodsDir) {
+                            let cut = Self.removingBackground(png) ?? png
+                            try? cut.write(to: Self.moodsDir.appendingPathComponent(mood.rawValue + ".png"),
+                                           options: .atomic)
+                        }
+                    }
+                    NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
+                }
+                guard let image = UIImage(data: transparentIdle) else { throw AvatarLookError.unreadable }
                 let dataURI: String
                 switch SoulIconImage.encode(image) {
                 case .success(let s): dataURI = s
@@ -150,41 +213,54 @@ final class AvatarAutoLook: ObservableObject {
         SoulIconImage.pngData(from: SoulStore.cachedMetadata.icon)
     }
 
-    // MARK: - 生成
+    // MARK: - 模型选择
 
-    private static func generateLookPNG(theme: String, reference: Data?, destination: URL) async throws -> Data {
-        let store = ProviderConfigStore.shared
-        let entries = store.resolvedAgentLoopEntries.filter {
+    private static func imageEntries() -> [ModelEntry] {
+        ProviderConfigStore.shared.resolvedAgentLoopEntries.filter {
             $0.model.capabilities.supportedModalities.contains(.imageOutput)
         }
-        guard !entries.isEmpty else { throw AvatarLookError.noImageModel }
-        let editable = entries.filter {
+    }
+
+    private static func editableEntry() -> ModelEntry? {
+        imageEntries().first {
             $0.model.capabilities.supportedModalities.contains(.imageInput)
         }
+    }
+
+    // MARK: - 生成
+
+    /// 时段 look 的待命图：有参考图（当前头像）且模型能读图时保持同一角色只换穿搭，
+    /// 否则按主题从零画一个站立角色。
+    private static func generateIdlePNG(theme: String, reference: Data?, destination: URL) async throws -> Data {
+        let entries = imageEntries()
+        guard !entries.isEmpty else { throw AvatarLookError.noImageModel }
+        let editable = editableEntry()
         let entry: ModelEntry
-        if reference != nil, let e = editable.first {
+        if reference != nil, let e = editable {
             entry = e
         } else if let e = entries.first {
             entry = e
         } else {
             throw AvatarLookError.noImageModel
         }
-
         let usesReference = reference != nil
             && entry.model.capabilities.supportedModalities.contains(.imageInput)
-
         let prompt: String
         if usesReference {
             prompt = "以这张图片里的主体为唯一角色（脸、发型、体型保持完全一致，不要换成别人），"
-                + "只更换服装和配饰并摆出指定姿态：\(theme)。"
-                + "纯透明背景，无场景、无地面、无投影、无文字，角色居中，抠图贴纸风格，1:1 正方形。"
+                + "只更换服装和配饰：\(theme)。" + moodPrompt(.idle)
         } else {
-            prompt = "\(theme)。单个角色居中，纯透明背景（alpha 透明、无场景、无投影、无文字），"
-                + "贴纸抠图风格，1:1 正方形。"
+            prompt = "A cute character: \(theme). " + moodPrompt(.idle)
         }
+        return try await callImageModel(prompt: prompt, reference: usesReference ? reference : nil,
+                                        entry: entry, destination: destination)
+    }
 
+    /// 调 `ModelUseOffloadBridge.runModel` 出图并读回 PNG。
+    private static func callImageModel(prompt: String, reference: Data?, entry: ModelEntry,
+                                       destination: URL) async throws -> Data {
         var message: [String: Any] = ["role": "user"]
-        if usesReference, let reference {
+        if let reference {
             message["content"] = [
                 ["type": "text", "text": prompt],
                 ["type": "image_url",
@@ -203,7 +279,7 @@ final class AvatarAutoLook: ObservableObject {
 
         try? FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         let outURL = destination.appendingPathComponent(UUID().uuidString + ".png")
-        let providerLabel = store.instance(for: entry.providerInstanceId)?.label
+        let providerLabel = ProviderConfigStore.shared.instance(for: entry.providerInstanceId)?.label
 
         let result: [String: Any] = try await withCheckedThrowingContinuation { (cont: CheckedContinuation<[String: Any], Error>) in
             ModelUseOffloadBridge.runModel(
@@ -225,8 +301,7 @@ final class AvatarAutoLook: ObservableObject {
             }
         }
         if let data = try? Data(contentsOf: outURL), !data.isEmpty { return data }
-        throw AvatarLookError.generationFailed(
-            (result["error"] as? String) ?? "no output file")
+        throw AvatarLookError.generationFailed((result["error"] as? String) ?? "no output file")
     }
 
     // MARK: - 透明背景

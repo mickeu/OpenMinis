@@ -3,11 +3,18 @@
 //  Minis - chat page (AIChatView)
 //
 //  [T-avatar-nav] 会话页左上角的动态头像，占用原来系统返回键的位置：
-//  - 点头像弹改名（写 SOUL.md 的 name，走 SoulStore.save，.soulMdChanged 全页刷新）
-//  - `soul.icon` 变化（自动换装 / 设置里换头像）时用 spring 缩放 + 淡入切换
-//  - 隐藏返回键后保留右滑返回：ChatInteractivePopEnabler 重新挂上
-//    interactivePopGestureRecognizer（系统回退手势在 navigationBarBackButtonHidden
-//    之后默认失效）。
+//  - 点它改名（UIAlertController 写 SOUL.md 的 name，SoulStore.save → .soulMdChanged）
+//  - 显示两层换装结果（[T-avatar-autolook]）：
+//      look（时段造型）→ `soul.icon`（idle 待命图，透明底）
+//      mood（状态姿态）→ `memory/AvatarStudio/moods/<mood>.png`
+//        error   报错（vm.errorMessage != nil）
+//        waiting 等用户回答（UserAskCenter 有本会话 pending ask）
+//        working agent 处理中（vm.isProcessing）
+//        happy   刚处理完 8 秒
+//        idle    默认，回退 soul.icon
+//    所有切图都走 spring 缩放 + 淡入过渡
+//  - 隐藏返回键后保留右滑返回：ChatInteractivePopEnabler 重挂
+//    interactivePopGestureRecognizer。
 //
 
 import Combine
@@ -15,36 +22,96 @@ import SwiftUI
 import UIKit
 
 struct ChatNavAvatar: View {
+    @EnvironmentObject private var vm: AIChatViewModel
+    @ObservedObject private var asks = UserAskCenter.shared
     @State private var icon: String = SoulMetadata.default.icon
     @State private var name: String = ""
     @State private var appeared = false
+    @State private var mood: AvatarMood = .idle
+    @State private var moodImage: UIImage?
+    @State private var happyUntil = Date.distantPast
 
     private let tick = Timer.publish(every: 300, on: .main, in: .common).autoconnect()
+    private let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         Button(action: renameTapped) {
-            SoulIconView(icon: icon, size: 28, cornerRadius: 7)
-                .id(icon)
-                .transition(.asymmetric(
-                    insertion: .scale(scale: 1.18).combined(with: .opacity),
-                    removal: .opacity
-                ))
-                .frame(width: 34, height: 34)
-                .scaleEffect(appeared ? 1 : 0.6)
-                .opacity(appeared ? 1 : 0)
+            Group {
+                if let moodImage {
+                    Image(uiImage: moodImage)
+                        .resizable()
+                        .scaledToFit()
+                        .id("mood-" + mood.rawValue)
+                } else {
+                    SoulIconView(icon: icon, size: 28, cornerRadius: 7)
+                        .id("icon-" + icon)
+                }
+            }
+            .transition(.asymmetric(
+                insertion: .scale(scale: 1.18).combined(with: .opacity),
+                removal: .opacity
+            ))
+            .frame(width: 34, height: 34)
+            .scaleEffect(appeared ? 1 : 0.6)
+            .opacity(appeared ? 1 : 0)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(AppLocalized("Change name"))
         .onAppear {
             reload()
+            refreshMood(animated: false)
             withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { appeared = true }
             AvatarAutoLook.shared.checkIfNeeded()
         }
         .onReceive(NotificationCenter.default.publisher(for: .soulMdChanged)) { _ in
-            withAnimation(.spring(response: 0.55, dampingFraction: 0.8)) { reload() }
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.8)) {
+                reload()
+                refreshMood(animated: false)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .avatarMoodsChanged)) { _ in
+            refreshMood(animated: true)
         }
         .onReceive(tick) { _ in
             AvatarAutoLook.shared.checkIfNeeded()
+        }
+        .onReceive(second) { _ in
+            if happyUntil != .distantPast, happyUntil <= Date() {
+                happyUntil = .distantPast
+                refreshMood(animated: true)
+            }
+        }
+        .onChange(of: vm.isProcessing) { processing in
+            if !processing { happyUntil = Date().addingTimeInterval(8) }
+            refreshMood(animated: true)
+        }
+        .onChange(of: vm.errorMessage) { _ in refreshMood(animated: true) }
+        .onChange(of: asks.asks.count) { _ in refreshMood(animated: true) }
+    }
+
+    // MARK: - 状态 → mood
+
+    private func computeMood() -> AvatarMood {
+        if vm.errorMessage != nil { return .error }
+        if !asks.pendingAsks(inSession: vm.sessionId ?? "").isEmpty { return .waiting }
+        if vm.isProcessing { return .working }
+        if happyUntil > Date() { return .happy }
+        return .idle
+    }
+
+    private func refreshMood(animated: Bool) {
+        let next = computeMood()
+        let image = next == .idle ? nil : AvatarAutoLook.moodImage(next)
+        // 该 mood 还没有姿态图 → 回退 idle（soul.icon）
+        let resolved: AvatarMood = image == nil ? .idle : next
+        if animated {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) {
+                mood = resolved
+                moodImage = image
+            }
+        } else {
+            mood = resolved
+            moodImage = image
         }
     }
 
@@ -54,8 +121,10 @@ struct ChatNavAvatar: View {
         name = meta.name
     }
 
-    /// [T-avatar-nav] 改名弹窗用 UIAlertController：toolbar item 里挂 SwiftUI
-    /// .alert 在 bar 项上不保证能弹出，直接 present 到顶层 VC 稳。
+    // MARK: - 改名
+
+    /// toolbar item 里挂 SwiftUI `.alert` 不保证能弹（尤其 iOS 16 bar 项），
+    /// 直接对顶层 VC present UIAlertController。
     private func renameTapped() {
         guard let presenter = Self.topPresenter() else { return }
         let alert = UIAlertController(title: AppLocalized("Change name"), message: nil, preferredStyle: .alert)
