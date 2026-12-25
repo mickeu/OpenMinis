@@ -355,6 +355,16 @@
 		E5JB00002 /* TextSegmenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5JB00013 /* TextSegmenter.swift */; };
 		E5JB00003 /* jieba.dict.utf8 in Resources */ = {isa = PBXBuildFile; fileRef = E5JB00014 /* jieba.dict.utf8 */; };
 		E5JB00004 /* hmm_model.utf8 in Resources */ = {isa = PBXBuildFile; fileRef = E5JB00015 /* hmm_model.utf8 */; };
+		E5AD00003 /* avatar-default-idle.png in Resources */ = {isa = PBXBuildFile; fileRef = E5AD00013 /* avatar-default-idle.png */; };
+		E5AD00004 /* avatar-default-idle.mov in Resources */ = {isa = PBXBuildFile; fileRef = E5AD00014 /* avatar-default-idle.mov */; };
+		E5AD00005 /* avatar-default-working.png in Resources */ = {isa = PBXBuildFile; fileRef = E5AD00015 /* avatar-default-working.png */; };
+		E5AD00006 /* avatar-default-working.mov in Resources */ = {isa = PBXBuildFile; fileRef = E5AD00016 /* avatar-default-working.mov */; };
+		E5AD00007 /* avatar-default-waiting.png in Resources */ = {isa = PBXBuildFile; fileRef = E5AD00017 /* avatar-default-waiting.png */; };
+		E5AD00008 /* avatar-default-waiting.mov in Resources */ = {isa = PBXBuildFile; fileRef = E5AD00018 /* avatar-default-waiting.mov */; };
+		E5AD00009 /* avatar-default-happy.png in Resources */ = {isa = PBXBuildFile; fileRef = E5AD00019 /* avatar-default-happy.png */; };
+		E5AD0000A /* avatar-default-happy.mov in Resources */ = {isa = PBXBuildFile; fileRef = E5AD0001A /* avatar-default-happy.mov */; };
+		E5AD0000B /* avatar-default-error.png in Resources */ = {isa = PBXBuildFile; fileRef = E5AD0001B /* avatar-default-error.png */; };
+		E5AD0000C /* avatar-default-error.mov in Resources */ = {isa = PBXBuildFile; fileRef = E5AD0001C /* avatar-default-error.mov */; };
 		E5JB10003 /* jieba.dict.utf8 in Resources */ = {isa = PBXBuildFile; fileRef = E5JB00014 /* jieba.dict.utf8 */; };
 		E5JB10004 /* hmm_model.utf8 in Resources */ = {isa = PBXBuildFile; fileRef = E5JB00015 /* hmm_model.utf8 */; };
 		E5K000002 /* ChatTurnScreenshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5K000012 /* ChatTurnScreenshot.swift */; };
@@ -1182,6 +1192,16 @@
 		E5JB00013 /* TextSegmenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextSegmenter.swift; sourceTree = "<group>"; };
 		E5JB00014 /* jieba.dict.utf8 */ = {isa = PBXFileReference; lastKnownFileType = text; name = jieba.dict.utf8; path = Resources/jieba.dict.utf8; sourceTree = "<group>"; };
 		E5JB00015 /* hmm_model.utf8 */ = {isa = PBXFileReference; lastKnownFileType = text; name = hmm_model.utf8; path = Resources/hmm_model.utf8; sourceTree = "<group>"; };
+		E5AD00013 /* avatar-default-idle.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = avatar-default-idle.png; path = Resources/AvatarDefault/avatar-default-idle.png; sourceTree = "<group>"; };
+		E5AD00014 /* avatar-default-idle.mov */ = {isa = PBXFileReference; lastKnownFileType = quicktime.movie; name = avatar-default-idle.mov; path = Resources/AvatarDefault/avatar-default-idle.mov; sourceTree = "<group>"; };
+		E5AD00015 /* avatar-default-working.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = avatar-default-working.png; path = Resources/AvatarDefault/avatar-default-working.png; sourceTree = "<group>"; };
+		E5AD00016 /* avatar-default-working.mov */ = {isa = PBXFileReference; lastKnownFileType = quicktime.movie; name = avatar-default-working.mov; path = Resources/AvatarDefault/avatar-default-working.mov; sourceTree = "<group>"; };
+		E5AD00017 /* avatar-default-waiting.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = avatar-default-waiting.png; path = Resources/AvatarDefault/avatar-default-waiting.png; sourceTree = "<group>"; };
+		E5AD00018 /* avatar-default-waiting.mov */ = {isa = PBXFileReference; lastKnownFileType = quicktime.movie; name = avatar-default-waiting.mov; path = Resources/AvatarDefault/avatar-default-waiting.mov; sourceTree = "<group>"; };
+		E5AD00019 /* avatar-default-happy.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = avatar-default-happy.png; path = Resources/AvatarDefault/avatar-default-happy.png; sourceTree = "<group>"; };
+		E5AD0001A /* avatar-default-happy.mov */ = {isa = PBXFileReference; lastKnownFileType = quicktime.movie; name = avatar-default-happy.mov; path = Resources/AvatarDefault/avatar-default-happy.mov; sourceTree = "<group>"; };
+		E5AD0001B /* avatar-default-error.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = avatar-default-error.png; path = Resources/AvatarDefault/avatar-default-error.png; sourceTree = "<group>"; };
+		E5AD0001C /* avatar-default-error.mov */ = {isa = PBXFileReference; lastKnownFileType = quicktime.movie; name = avatar-default-error.mov; path = Resources/AvatarDefault/avatar-default-error.mov; sourceTree = "<group>"; };
 		E5K000012 /* ChatTurnScreenshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatTurnScreenshot.swift; sourceTree = "<group>"; };
 		E5KIMIR01 /* KimiOAuthRefreshCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KimiOAuthRefreshCoordinator.swift; path = Providers/Kimi/OAuth/KimiOAuthRefreshCoordinator.swift; sourceTree = SOURCE_ROOT; };
 		E5KIMIR02 /* KimiDeviceFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KimiDeviceFlow.swift; path = Providers/Kimi/OAuth/KimiDeviceFlow.swift; sourceTree = SOURCE_ROOT; };
@@ -1766,6 +1786,16 @@
 				E5JB00014 /* jieba.dict.utf8 */,
 				E5VC0001B /* zh_background_wordfreq.txt */,
 				E5JB00015 /* hmm_model.utf8 */,
+				E5AD00013 /* avatar-default-idle.png */,
+				E5AD00014 /* avatar-default-idle.mov */,
+				E5AD00015 /* avatar-default-working.png */,
+				E5AD00016 /* avatar-default-working.mov */,
+				E5AD00017 /* avatar-default-waiting.png */,
+				E5AD00018 /* avatar-default-waiting.mov */,
+				E5AD00019 /* avatar-default-happy.png */,
+				E5AD0001A /* avatar-default-happy.mov */,
+				E5AD0001B /* avatar-default-error.png */,
+				E5AD0001C /* avatar-default-error.mov */,
 				E53000030 /* Agent */,
 				E5D000030 /* Views */,
 				E52000030 /* Providers */,
@@ -3068,6 +3098,16 @@
 				E5JB00003 /* jieba.dict.utf8 in Resources */,
 				E5VC0000C /* zh_background_wordfreq.txt in Resources */,
 				E5JB00004 /* hmm_model.utf8 in Resources */,
+				E5AD00003 /* avatar-default-idle.png in Resources */,
+				E5AD00004 /* avatar-default-idle.mov in Resources */,
+				E5AD00005 /* avatar-default-working.png in Resources */,
+				E5AD00006 /* avatar-default-working.mov in Resources */,
+				E5AD00007 /* avatar-default-waiting.png in Resources */,
+				E5AD00008 /* avatar-default-waiting.mov in Resources */,
+				E5AD00009 /* avatar-default-happy.png in Resources */,
+				E5AD0000A /* avatar-default-happy.mov in Resources */,
+				E5AD0000B /* avatar-default-error.png in Resources */,
+				E5AD0000C /* avatar-default-error.mov in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

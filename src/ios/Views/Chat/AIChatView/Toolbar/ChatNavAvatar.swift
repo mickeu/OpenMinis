@@ -138,12 +138,15 @@ struct ChatNavAvatar: View {
 
     private func refreshMood(animated: Bool) {
         let next = computeMood()
-        let video = AvatarAutoLook.motionVideo(next)
-        let image: UIImage? = next == .idle ? nil : AvatarAutoLook.moodImage(next)
-        // 该 mood 既没有视频也没有姿态图 → 回退 idle（视频或 soul.icon）
-        let resolved: AvatarMood = (next != .idle && video == nil && image == nil) ? .idle : next
-        let finalVideo = resolved == next ? video : AvatarAutoLook.motionVideo(.idle)
-        let finalImage: UIImage? = resolved == next ? image : nil
+        var (video, image) = media(for: next)
+        // 该 mood 既没有视频也没有姿态图 → 回退 idle（视频 / 姿态图 / soul.icon）
+        var resolved = next
+        if next != .idle && video == nil && image == nil {
+            resolved = .idle
+            (video, image) = media(for: .idle)
+        }
+        let finalVideo = video
+        let finalImage = image
         let finalKey = Self.fileStamp(finalVideo)
         let apply = {
             self.mood = resolved
@@ -156,6 +159,18 @@ struct ChatNavAvatar: View {
         } else {
             apply()
         }
+    }
+
+    /// 某个 mood 该放什么：自己上传的 clip → 自动换装产物 → App 内置那一套 → soul.icon。
+    /// 视频和姿态图二选一，有视频就只放视频。
+    private func media(for mood: AvatarMood) -> (video: URL?, image: UIImage?) {
+        let video = AvatarAutoLook.motionVideo(mood) ?? AvatarAutoLook.bundledMotionVideo(mood)
+        if video != nil { return (video, nil) }
+        if mood != .idle {
+            return (nil, AvatarAutoLook.moodImage(mood) ?? AvatarAutoLook.bundledMoodImage(mood))
+        }
+        // idle：soul.icon 没设过（空）时用内置的 idle 图；设过就交给 SoulIconView(soul.icon)。
+        return (nil, icon.isEmpty ? AvatarAutoLook.bundledMoodImage(.idle) : nil)
     }
 
     /// 文件戳（mtime + size）：内容被替换（同路径重写）时它变，视图 id 跟着变。

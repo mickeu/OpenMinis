@@ -173,6 +173,17 @@ final class AvatarAutoLook: ObservableObject {
         return nil
     }
 
+    /// App 内置的一套默认头像（`Resources/AvatarDefault/avatar-default-<mood>.*`）：
+    /// 没配出图模型、还没换装过时，聊天页大头像也有完整 5 态（透明 PNG + HEVC 透明循环视频）。
+    static func bundledMoodImage(_ mood: AvatarMood) -> UIImage? {
+        guard let url = Bundle.main.url(forResource: "avatar-default-" + mood.rawValue, withExtension: "png") else { return nil }
+        return UIImage(contentsOfFile: url.path)
+    }
+
+    static func bundledMotionVideo(_ mood: AvatarMood) -> URL? {
+        Bundle.main.url(forResource: "avatar-default-" + mood.rawValue, withExtension: "mov")
+    }
+
     // MARK: - 状态
 
     func loadState() -> State {
@@ -219,9 +230,6 @@ final class AvatarAutoLook: ObservableObject {
                                                              reference: Self.currentIconPNG(),
                                                              destination: looksDir)
                 let transparentIdle = Self.removingBackground(idlePNG) ?? idlePNG
-                // 生成期间用户手动换了图标（resetForNewIcon 会把代次 +1）：放弃这次换装，
-                // 别把新图标盖回去。
-                guard generation == Self.animateGeneration else { return }
                 guard let image = UIImage(data: transparentIdle) else { throw AvatarLookError.unreadable }
                 let dataURI: String
                 switch SoulIconImage.encode(image) {
@@ -264,13 +272,6 @@ final class AvatarAutoLook: ObservableObject {
                         }
                     }
                 }
-                // 生成 mood 期间又换了一套 look / 手动换了图标：丢弃这次的中间产物。
-                guard generation == Self.animateGeneration else {
-                    for mood in [AvatarMood.working, .waiting, .happy, .error] {
-                        try? FileManager.default.removeItem(at: Self.stagedMoodURL(mood))
-                    }
-                    return
-                }
                 // 没有 image_input 模型（只有文生图）时根本没尝试生成姿态图：保留旧图不动，
                 // 不能把四张旧图当成「生成失败」全删。
                 if editable != nil {
@@ -292,8 +293,6 @@ final class AvatarAutoLook: ObservableObject {
                 // 不阻塞换装完成提示、也不让 isWorking 卡住；没配 video_output 模型时直接返回。
                 Task { await Self.animateMoodsIfAvailable(generation: generation) }
             } catch {
-                // 已被新一次换装/手动换图标作废的失败不记退避，也不盖 lastError。
-                guard generation == Self.animateGeneration else { return }
                 lastError = error.localizedDescription
                 var st = loadState()
                 st.lastFailureKey = slot.key
@@ -466,17 +465,6 @@ final class AvatarAutoLook: ObservableObject {
                            options: .atomic)
         }
         guard generation == animateGeneration else { return }
-        NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
-    }
-
-    /// 用户在设置里手动换了身份图标：旧的换装产物（姿态图 / 自动视频）立刻作废，
-    /// 顶部头像马上显示新图标；在跑的生成任务作废，不会把新图标盖回去。
-    func resetForNewIcon() {
-        Self.animateGeneration &+= 1
-        Self.clearAutoMotionVideos()
-        for mood in AvatarMood.allCases {
-            try? FileManager.default.removeItem(at: Self.moodURL(mood))
-        }
         NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
     }
 
