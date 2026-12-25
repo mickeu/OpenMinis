@@ -116,6 +116,9 @@ struct BackupRestoreView: View {
                 case .success(let urls):
                     if let url = urls.first { load(url) }
                 case .failure(let error):
+                    // 用户点取消不算错误（与聊天附件、头像工作室一致）。
+                    let ns = error as NSError
+                    if ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError { break }
                     errorText = error.localizedDescription
                 }
             }
