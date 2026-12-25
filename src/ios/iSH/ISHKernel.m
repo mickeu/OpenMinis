@@ -1686,7 +1686,6 @@ const int ISHKernelBootDisabledByDiagnostics = -95;   // -EOPNOTSUPP
 #endif
     calendar_offload_register();
     location_offload_register();
-    weather_offload_register();
     vision_offload_register();
     open_offload_register();
     photos_offload_register();
