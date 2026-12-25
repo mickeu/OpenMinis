@@ -115,6 +115,11 @@ struct ChatNavAvatar: View {
             AvatarAutoLook.shared.checkIfNeeded()
         }
         .onReceive(second) { _ in
+            // 正在播的视频文件被外部删掉（例如「文件」App 删了 motion/own.mp4）：
+            // 每秒对一次存在性，失效就立刻重算（回落到默认视频 / 静图）。
+            if let u = motionURL, !FileManager.default.fileExists(atPath: u.path) {
+                refreshMood(animated: true)
+            }
             if happyUntil != .distantPast, happyUntil <= Date() {
                 happyUntil = .distantPast
                 refreshMood(animated: true)
