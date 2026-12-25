@@ -35,6 +35,10 @@ struct BackupRestoreView: View {
     @State private var passphrase = ""
 
     @State private var showPicker = false
+    /// Held while the document picker is up. Presenting the picker puts the
+    /// app in the background; without an assertion the system suspends it
+    /// within seconds and the picker plus its result die with it.
+    @State private var pickAssertionID: BackgroundTaskIdentifier?
     /// Adding / browsing a server this device has not saved yet.
     @State private var showServerPicker = false
     /// Saved server destinations, mirrored for redraw — a server added through
@@ -99,6 +103,7 @@ struct BackupRestoreView: View {
         .fileImporter(isPresented: $showPicker,
                       allowedContentTypes: [BackupDelivery.contentType, .data],
                       allowsMultipleSelection: false) { result in
+            endPickAssertion()
             switch result {
             case .success(let urls):
                 if let url = urls.first { load(url) }
@@ -227,6 +232,7 @@ struct BackupRestoreView: View {
     private var otherSourcesSection: some View {
         Section {
             Button {
+                beginPickAssertion()
                 showPicker = true
             } label: {
                 Label {
@@ -666,6 +672,19 @@ struct BackupRestoreView: View {
                 }
             }
         }
+    }
+
+    /// Holds a background-task assertion for the lifetime of the file picker.
+    private func beginPickAssertion() {
+        endPickAssertion()
+        pickAssertionID = AppLifecycle.beginBackgroundTask(withName: "restore-file-picker") {}
+    }
+
+    private func endPickAssertion() {
+        if let id = pickAssertionID, id != .invalid {
+            AppLifecycle.endBackgroundTask(id)
+        }
+        pickAssertionID = nil
     }
 
     // MARK: - Actions
