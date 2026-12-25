@@ -238,7 +238,7 @@ check("moves on the list's own scrollToItem path, then lands again once the far 
 check("the card lands below the button, not under it", ext.contains("static let pendingAskLandingGap: CGFloat = 48")
       && ext.contains("attrs.frame.minY - cv.adjustedContentInset.top - Self.pendingAskLandingGap"))
 check("placed in the scroll buttons' column, on the capsule's row, protected from the read-replies capsule",
-      jumpSrc.contains(".padding(.top, capsuleShown ? 6 : bannersHeight + 6)")
+      jumpSrc.contains(".padding(.top, capsuleShown ? avatarRowHeight + 6 : bannersHeight + 6)")
       && jumpSrc.contains(".frame(maxWidth: maxContentWidth ?? .infinity, alignment: .trailing)")
       && jumpSrc.contains(".capsuleProtectedFrame(\"pendingAskButton\")"))
 check("mounted with the top banners, not in the vertical bar", chat.contains("if !chatUsesVerticalBar {\n                        PendingAskJumpSlot("))

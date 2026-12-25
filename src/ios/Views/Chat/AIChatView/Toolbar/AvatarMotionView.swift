@@ -17,6 +17,8 @@ struct AvatarMotionView: UIViewRepresentable {
     func makeUIView(context: Context) -> PlayerView {
         let v = PlayerView()
         v.backgroundColor = .clear
+        // 不允许拦截触摸：它在 ChatNavAvatar 的 Button label 里，吞点会点不到改名。
+        v.isUserInteractionEnabled = false
         v.set(url: url)
         return v
     }
