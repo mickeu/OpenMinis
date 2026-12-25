@@ -29,6 +29,7 @@ struct ChatNavAvatar: View {
     @State private var appeared = false
     @State private var mood: AvatarMood = .idle
     @State private var moodImage: UIImage?
+    @State private var motionURL: URL?
     @State private var happyUntil = Date.distantPast
 
     private let tick = Timer.publish(every: 300, on: .main, in: .common).autoconnect()
@@ -37,7 +38,10 @@ struct ChatNavAvatar: View {
     var body: some View {
         Button(action: renameTapped) {
             Group {
-                if let moodImage {
+                if let motionURL {
+                    AvatarMotionView(url: motionURL)
+                        .id("motion-" + mood.rawValue)
+                } else if let moodImage {
                     Image(uiImage: moodImage)
                         .resizable()
                         .scaledToFit()
@@ -101,17 +105,21 @@ struct ChatNavAvatar: View {
 
     private func refreshMood(animated: Bool) {
         let next = computeMood()
-        let image = next == .idle ? nil : AvatarAutoLook.moodImage(next)
-        // 该 mood 还没有姿态图 → 回退 idle（soul.icon）
-        let resolved: AvatarMood = image == nil ? .idle : next
+        let video = AvatarAutoLook.motionVideo(next)
+        let image: UIImage? = next == .idle ? nil : AvatarAutoLook.moodImage(next)
+        // 该 mood 既没有视频也没有姿态图 → 回退 idle（视频或 soul.icon）
+        let resolved: AvatarMood = (next != .idle && video == nil && image == nil) ? .idle : next
+        let finalVideo = resolved == next ? video : AvatarAutoLook.motionVideo(.idle)
+        let finalImage: UIImage? = resolved == next ? image : nil
+        let apply = {
+            self.mood = resolved
+            self.motionURL = finalVideo
+            self.moodImage = finalImage
+        }
         if animated {
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) {
-                mood = resolved
-                moodImage = image
-            }
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) { apply() }
         } else {
-            mood = resolved
-            moodImage = image
+            apply()
         }
     }
 

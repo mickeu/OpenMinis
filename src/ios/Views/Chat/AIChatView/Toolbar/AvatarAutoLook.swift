@@ -100,17 +100,19 @@ final class AvatarAutoLook: ObservableObject {
 
     // MARK: - mood 轴（姿态，nanoMuse 的 5 态）
 
-    /// 保持同一角色的前缀（nanoMuse `NanoMuseAvatarPrompts.mood` 的 keep 句）。
-    private static let keepCharacter = "Keep this exact character: same face, colours, outfit, art style, "
-        + "proportions, framing, camera angle and pure white background. Change only the pose and props described. "
+    /// 保持同一个真人的前缀（nanoMuse keep 句改写为写实照片：同一张脸、不改画风）。
+    private static let keepCharacter = "Use this exact same real person from the reference photo: same face, identity, "
+        + "hairstyle, body build, skin tone, photorealistic photo style, framing, camera angle and pure white background. "
+        + "Change only the pose and props described; keep the same outfit unless described otherwise; "
+        + "do not change the face, do not cartoonify, do not make a 3D toy. "
 
     /// 每张姿态图的追加描述（nanoMuse 原文）。
     static func moodPrompt(_ mood: AvatarMood) -> String {
         switch mood {
         case .idle:
             return "Full body, standing, facing the viewer, centred, whole figure visible with margin on all sides, "
-                + "friendly expression, pure white background, soft ground shadow only. "
-                + "Square composition. No text, no watermark, no border, one character only."
+                + "natural friendly expression, pure white background, soft ground shadow only. "
+                + "Square composition. No text, no watermark, no border, one person only."
         case .working:
             return keepCharacter
                 + "It now wears over-ear headphones and sits typing on a small open laptop in front of it, "
@@ -130,10 +132,19 @@ final class AvatarAutoLook: ObservableObject {
         }
     }
 
-    /// 当前 look 的某个 mood 姿态图；idle 走 soul.icon，返回 nil 让调用方回退。
+    /// 当前 look 的某个 mood 姿态图（idle 也有全尺寸 `moods/idle.png`，供视频首帧用；
+    /// 导航头像 idle 仍显示 `soul.icon`）。
     static func moodImage(_ mood: AvatarMood) -> UIImage? {
-        guard mood != .idle else { return nil }
-        return UIImage(contentsOfFile: moodsDir.appendingPathComponent(mood.rawValue + ".png").path)
+        UIImage(contentsOfFile: moodsDir.appendingPathComponent(mood.rawValue + ".png").path)
+    }
+
+    /// `motion/<mood>.mp4`（视频端点接上后才会出现）；没有返回 nil。
+    static func motionVideo(_ mood: AvatarMood) -> URL? {
+        let url = studioDir.appendingPathComponent("motion", isDirectory: true)
+            .appendingPathComponent(mood.rawValue + ".mp4")
+        guard let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber,
+              size.intValue > 0 else { return nil }
+        return url
     }
 
     // MARK: - 状态
@@ -171,6 +182,8 @@ final class AvatarAutoLook: ObservableObject {
                                                              reference: Self.currentIconPNG(),
                                                              destination: looksDir)
                 let transparentIdle = Self.removingBackground(idlePNG) ?? idlePNG
+                try? FileManager.default.createDirectory(at: Self.moodsDir, withIntermediateDirectories: true)
+                try? transparentIdle.write(to: Self.moodsDir.appendingPathComponent("idle.png"), options: .atomic)
                 // 先写各 mood 姿态图（图生图，走同一张 idle 作参考；无 image_input 就跳过）。
                 if let entry = Self.editableEntry() {
                     let ref = Self.removingBackground(Self.currentIconPNG() ?? idlePNG) ?? idlePNG
@@ -202,6 +215,10 @@ final class AvatarAutoLook: ObservableObject {
                 st.lastChangeAt = Date()
                 st.lastPrompt = slot.theme
                 saveState(st)
+                // [T-avatar-video-endpoint] 预留：有 video_output 模型就画 4 段循环短视频
+                //（idle/working/waiting/happy）。当前 imageToVideo 未接实现、会抛
+                // .notImplemented 被静默忽略；没有 video_output 模型时直接返回。
+                await Self.animateMoodsIfAvailable()
                 MinisToast.show(AppLocalized("Changed look"))
             } catch {
                 lastError = error.localizedDescription
@@ -247,10 +264,12 @@ final class AvatarAutoLook: ObservableObject {
             && entry.model.capabilities.supportedModalities.contains(.imageInput)
         let prompt: String
         if usesReference {
-            prompt = "以这张图片里的主体为唯一角色（脸、发型、体型保持完全一致，不要换成别人），"
-                + "只更换服装和配饰：\(theme)。" + moodPrompt(.idle)
+            prompt = "Use the real person in this reference photo as the only subject: same face, identity, hairstyle, "
+                + "body build and skin tone. Do not change the face, do not cartoonify, do not make a 3D toy; "
+                + "keep a photorealistic photo look. Change only the outfit and accessories: \(theme). "
+                + moodPrompt(.idle)
         } else {
-            prompt = "A cute character: \(theme). " + moodPrompt(.idle)
+            prompt = "Photorealistic full-body photo of a real person: \(theme). " + moodPrompt(.idle)
         }
         return try await callImageModel(prompt: prompt, reference: usesReference ? reference : nil,
                                         entry: entry, destination: destination)
@@ -302,6 +321,48 @@ final class AvatarAutoLook: ObservableObject {
         }
         if let data = try? Data(contentsOf: outURL), !data.isEmpty { return data }
         throw AvatarLookError.generationFailed((result["error"] as? String) ?? "no output file")
+    }
+
+    // MARK: - 视频（预留端点，nanoMuse 的四段动作）
+
+    /// nanoMuse 的固定动作（`NanoMuseAvatarMotion.motionPrompt`）：每段循环 4 秒；
+    /// error 不做视频。只负责给「图→视频」端点的 prompt，播放侧后续再接。
+    static func motionPrompt(_ mood: AvatarMood) -> String {
+        let action: String
+        switch mood {
+        case .idle:
+            action = "The character stays in place and gently shakes its head left and right while its round body sways very slightly, calm and friendly, like the idle animation of a mascot."
+        case .waiting:
+            action = "The character holds a small glowing crystal ball in its hands and plays with it, turning it slowly and peeking into it with curiosity."
+        case .happy:
+            action = "The character plays happily with a small golden five-pointed star, tossing it up a little and catching it, bouncing gently with joy."
+        case .working:
+            action = "The character wears headphones and types busily on the small laptop in front of it, nodding slightly to the rhythm, focused and content."
+        case .error:
+            action = "The character looks a little flustered, a sweat drop on its brow, then takes a breath and settles."
+        }
+        return action + " Plain white background, static camera, no zoom, no cuts, soft even studio lighting, "
+            + "the same 3D toy look as the picture throughout, nothing else appears in the frame, "
+            + "and the motion loops naturally with the character back in its starting pose at the end."
+    }
+
+    /// 端点预留：`AvatarVideoEndpoint.current == nil` 时什么都不做。
+    /// 有 video_output 模型时，为 4 个会动的 mood 逐段生成 `motion/<mood>.mp4`；
+    /// 当前实现未接，`imageToVideo` 抛错被 `try?` 吞掉 → 与「无视频」等价。
+    private static func animateMoodsIfAvailable() async {
+        guard let endpoint = AvatarVideoEndpoint.current else { return }
+        let motionDir = studioDir.appendingPathComponent("motion", isDirectory: true)
+        try? FileManager.default.createDirectory(at: motionDir, withIntermediateDirectories: true)
+        for mood in [AvatarMood.idle, .working, .waiting, .happy] {
+            let frame: Data? = moodImage(mood)?.pngData()
+            guard let frame else { continue }
+            guard let mp4 = try? await AvatarVideoEndpoint.imageToVideo(
+                endpoint: endpoint, firstFrame: frame,
+                prompt: motionPrompt(mood), seconds: 4) else { continue }
+            try? mp4.write(to: motionDir.appendingPathComponent(mood.rawValue + ".mp4"),
+                           options: .atomic)
+        }
+        NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
     }
 
     // MARK: - 透明背景
