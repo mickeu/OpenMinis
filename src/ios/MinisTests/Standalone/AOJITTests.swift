@@ -314,7 +314,7 @@ let sectionSrc = view.components(separatedBy: "struct AOJITSettingsSection: View
 check("the Fix button only stages the request", sectionSrc.contains("Button {\n                    pendingFix = image\n                }"))
 check("apk runs only from the dialog's confirm button",
       sectionSrc.components(separatedBy: "model.fix(").count - 1 == 1
-      && sectionSrc.contains("Button(\"Install \\(image.build.package)\") { model.fix(image) }"))
+      && sectionSrc.contains("Button(\"Install \\(image.installLabel)\") { model.fix(image) }"))
 check("the dialog names the exact apk spec",
       sectionSrc.contains(".confirmationDialog(") && sectionSrc.contains("Text(\"Runs “apk add \\(image.apkSpec ?? \"\")” in the Shell Container."))
 check("the dialog can be cancelled", sectionSrc.contains("Button(\"Cancel\", role: .cancel) {}"))
@@ -437,14 +437,14 @@ check("the row names the recorded build and shows real coverage (incl. blocks re
       sectionSrc.contains("Text(\"Image recorded from \\(image.build.package)\")")
       && sectionSrc.contains("Text(\"AOT coverage: \\(Self.percent(c.hits, of: c.blocks)) of \\(c.blocks) blocks\")")
       && sectionSrc.contains("Text(\"\\(c.moved) of them reused from another version by content\")"))
-check("in the family state the Fix is offered as the way to full speed",
+check("in the family state the Fix installs the package apk can still serve",
       sectionSrc.contains("case .notInstalled, .mismatch, .family: return true")
-      && sectionSrc.contains("Text(\"Install \\(image.build.package) for full speed\")"))
+      && sectionSrc.contains("Text(\"Install \\(image.installLabel)\")"))
 check("footer explains one image per library and partial gain for other versions",
       sectionSrc.contains("Each library has one image, recorded from the build listed: that build runs at full speed.")
       && !sectionSrc.contains("only the exact builds listed benefit"))
 let xc = read(ios.appendingPathComponent("Localizable.xcstrings"))
-for key in ["Partial", "No image", "Image recorded from %@", "Full speed: this is the recorded build.", "Install %@ for full speed",
+for key in ["Partial", "No image", "Image recorded from %@", "Full speed: this is the recorded build.", "Install %@",
             "AOT coverage: %@ of %lld blocks", "%lld of them reused from another version by content"] {
     check("string catalog has \(key)", xc.contains("\"\(key)\" : {"))
 }

@@ -64,6 +64,12 @@ struct AOJITImage: Identifiable, Equatable {
     let affects: LocalizedStringKey
 
     var id: String { module }
+    /// The package `fix` installs, shown to the user ("python3 3.12.16-r0").
+    /// The repository no longer carries the recorded build for some images, so
+    /// `apkSpec` may name a newer package than `build.package`.
+    var installLabel: String {
+        apkSpec?.replacingOccurrences(of: "=", with: " ") ?? build.package
+    }
     /// Where the runtime reports the recorded build.
     var recordedPath: String { build.path ?? module }
 

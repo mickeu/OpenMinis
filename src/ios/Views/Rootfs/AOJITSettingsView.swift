@@ -155,12 +155,12 @@ struct AOJITSettingsSection: View {
         // user's container, which can replace (even downgrade) an installed
         // package. Say exactly what will be installed and let the user confirm.
         .confirmationDialog(
-            pendingFix.map { AppLocalized("Install \($0.build.package)?") } ?? "",
+            pendingFix.map { AppLocalized("Install \($0.installLabel)?") } ?? "",
             isPresented: Binding(get: { pendingFix != nil }, set: { if !$0 { pendingFix = nil } }),
             titleVisibility: .visible,
             presenting: pendingFix
         ) { image in
-            Button("Install \(image.build.package)") { model.fix(image) }
+            Button("Install \(image.installLabel)") { model.fix(image) }
             Button("Cancel", role: .cancel) {}
         } message: { image in
             Text("Runs “apk add \(image.apkSpec ?? "")” in the Shell Container. If another version of \(image.name) is installed, it is replaced with this one, which may be older. Other packages are not changed.")
@@ -235,9 +235,9 @@ struct AOJITSettingsSection: View {
                     if model.fixing == image.id {
                         HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Installing…") }
                     } else if case .family = state {
-                        Text("Install \(image.build.package) for full speed")
+                        Text("Install \(image.installLabel)")
                     } else {
-                        Text("Fix: install \(image.build.package)")
+                        Text("Fix: install \(image.installLabel)")
                     }
                 }
                 .buttonStyle(.bordered)
