@@ -139,13 +139,15 @@ final class AvatarAutoLook: ObservableObject {
         UIImage(contentsOfFile: moodsDir.appendingPathComponent(mood.rawValue + ".png").path)
     }
 
-    /// `motion/<mood>.mp4`（视频端点接上后才会出现）；没有返回 nil。
+    /// `motion/<mood>.mp4` 或 `.mov`（ProRes 4444 带 alpha 的透明视频）；没有返回 nil。
     static func motionVideo(_ mood: AvatarMood) -> URL? {
-        let url = studioDir.appendingPathComponent("motion", isDirectory: true)
-            .appendingPathComponent(mood.rawValue + ".mp4")
-        guard let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber,
-              size.intValue > 0 else { return nil }
-        return url
+        let dir = studioDir.appendingPathComponent("motion", isDirectory: true)
+        for ext in ["mp4", "mov"] {
+            let url = dir.appendingPathComponent(mood.rawValue + "." + ext)
+            if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber,
+               size.intValue > 0 { return url }
+        }
+        return nil
     }
 
     // MARK: - 状态
