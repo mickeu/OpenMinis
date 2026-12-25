@@ -50,39 +50,49 @@ struct ChatNavAvatar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var breath = false
 
-    /// 视觉层：玻璃底 + 视频/静图/图标三种内容。
+    /// 玻璃底。
+    private var avatarGlass: some View {
+        // 全局液态玻璃：仓库统一的 floatingGlass（iOS 26 glassEffect，<26 thinMaterial）。
+        Color.clear
+            .frame(width: size, height: size)
+            .floatingGlass(Circle())
+    }
+
+    /// 视频 / 静图 / 图标三种内容之一。
+    private var avatarContent: some View {
+        Group {
+            if let motionURL {
+                AvatarMotionView(url: motionURL)
+                    .id("motion-" + mood.rawValue + "-" + motionKey + "-" + String(moodGeneration))
+            } else if let moodImage {
+                Image(uiImage: moodImage)
+                    .resizable()
+                    .scaledToFit()
+                    .id("mood-" + mood.rawValue + "-" + String(moodGeneration))
+            } else {
+                SoulIconView(icon: icon, size: size * 0.875, cornerRadius: size / 2)
+                    .id("icon-" + icon)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .transition(.asymmetric(
+            insertion: .scale(scale: 1.18).combined(with: .opacity),
+            removal: .opacity
+        ))
+    }
+
+    /// 视觉层：玻璃底 + 内容 + 姿态变换。
     private var avatarVisual: some View {
         ZStack {
-                // 全局液态玻璃：仓库统一的 floatingGlass（iOS 26 glassEffect，<26 thinMaterial）。
-                Color.clear
-                    .frame(width: size, height: size)
-                    .floatingGlass(Circle())
-                Group {
-                    if let motionURL {
-                        AvatarMotionView(url: motionURL)
-                            .id("motion-" + mood.rawValue + "-" + motionKey + "-" + String(moodGeneration))
-                    } else if let moodImage {
-                        Image(uiImage: moodImage)
-                            .resizable()
-                            .scaledToFit()
-                            .id("mood-" + mood.rawValue + "-" + String(moodGeneration))
-                    } else {
-                        SoulIconView(icon: icon, size: size * 0.875, cornerRadius: size / 2)
-                            .id("icon-" + icon)
-                    }
-                }
-                .frame(width: size, height: size)
-                .clipShape(Circle())
-                .transition(.asymmetric(
-                    insertion: .scale(scale: 1.18).combined(with: .opacity),
-                    removal: .opacity
-                ))
-            }
-            .frame(width: size, height: size)
-            .scaleEffect(appeared ? stillScale : 0.55)
-            .rotationEffect(.degrees(stillTilt))
-            .offset(y: stillBob)
-            .opacity(appeared ? 1 : 0)
+            avatarGlass
+            avatarContent
+        }
+        .frame(width: size, height: size)
+        .scaleEffect(appeared ? stillScale : 0.55)
+        .rotationEffect(.degrees(stillTilt))
+        .offset(y: stillBob)
+        .opacity(appeared ? 1 : 0)
     }
 
     /// 交互层：点击、无障碍、工作室 sheet。

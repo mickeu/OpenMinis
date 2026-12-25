@@ -145,7 +145,7 @@ check("[G4] the bubble's obstacles come from the shared registry (FAB, input bar
       store.contains("placement.$protectedRects\n            .combineLatest(placement.$floatingBubbleObstacles)")
       && src("Views/Chat/Media/AudioPlayback.swift").contains(".floatingBubbleObstacle(\"audioPiPCapsule\")")
       && src("Views/Chat/Voice/SpeechPlayerControl.swift").contains(".floatingBubbleObstacle(\"speechCapsule\")")
-      && chrome.contains("reservedRegions(kind: .division)") && store.contains("func setFolds(")
+      && store.contains("func setFolds(")
       && store.contains("FloatingWindowLayout.minimizedEdge(preferred: model.preferredBubbleEdge"))
 check("master switch defaults to on", store.contains("UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true"))
 check("turning the switch off closes every window", store.contains("if !enabled { closeAll(reason: \"switched off\") }"))
