@@ -61,7 +61,7 @@ extension ChatStore {
     // session tombstones above, for types whose op=delete propagates but whose
     // inbound merge would re-insert a stale live record that fetchRecentV2
     // pulled back before the cloud delete landed (Skill / EnvVarItem /
-    // CompactMarker). Written automatically by markDirty(op=delete).
+    // CompactMarker). Written automatically by delete dirty mark.
 
     /// Record that record `id` of `type` was just deleted locally.
     func recordDeletedRecordTombstone(type: String, id: String, at: Date = Date()) {

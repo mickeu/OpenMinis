@@ -449,7 +449,7 @@ extension ChatStore {
 
     /// Apply an inbound FolderV2 tombstone: clear members' folder_id and drop
     /// the folder row. **Never deletes a session** — folder deletion means
-    /// "members become ungrouped" on every device. Local-only (no markDirty):
+    /// "members become ungrouped" on every device. Local-only (no dirty mark):
     /// the deleting peer already pushed both its tombstone and its members'
     /// folder_id=NULL session updates; re-queueing here would delete-loop.
     func applyRemoteFolderDeletion(id: String) {

@@ -178,7 +178,7 @@ extension ChatStore {
 
     /// Bump `updated_at = now()` on a single message. Used by debug RPCs to
     /// force a content-change so a re-pushed Message record actually advances
-    /// CloudKit's modificationDate (saving an unchanged etag is a no-op on
+    /// (saving an unchanged etag is a no-op on
     /// the cloud side and peer devices won't see it as a "new change").
     /// Returns true if the row existed and was bumped.
     @discardableResult

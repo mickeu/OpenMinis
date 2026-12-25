@@ -109,7 +109,6 @@ struct BackupManifest: Codable {
     var app: AppInfo
     /// Display-only. Deliberately NOT the deviceId — that identifier is on the
     /// never-backup list (§3.1) because restoring it makes two devices fight
-    /// over one CloudKit zone.
     var deviceName: String
     var backupId: String
     var categories: [String: CategoryStat]

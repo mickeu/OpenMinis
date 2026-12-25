@@ -756,7 +756,7 @@ final class ProviderConfigStore: ObservableObject {
         // not be read (pre-first-unlock launch after a device reboot, or a
         // corrupt file pending DB restore). Persisting now would overwrite
         // the real provider-config.json with the empty in-memory seed,
-        // bulk-replace the V3 SQLite store from it, AND markDirty-push the
+        // bulk-replace the V3 SQLite store from it, AND dirty mark-push the
         // wipe to iCloud — propagating the loss to every synced device.
         guard loadDegradation == .none else {
             logger.error("[RebootGuard] save() suppressed — config load was degraded (\(String(describing: self.loadDegradation))); awaiting post-unlock recovery")
@@ -2364,7 +2364,7 @@ final class ProviderConfigStore: ObservableObject {
         let groupMembers = deduped.modelGroups.reduce(0) { $0 + $1.memberEntryIds.count }
         logger.info("[v3sync] applyMergedConfigFromSync: instances=\(deduped.instances.count) entries=\(deduped.modelEntries.count) groups=\(deduped.modelGroups.count) groupMembers=\(groupMembers) prunedDup=\(prunedEntryIds.count)")
         // [T-icloud-provider-sync-apply-offmain] Persist to disk WITHOUT going
-        // through `save()` (which would markDirty) — and do the encode + atomic
+        // through `save()` (which would dirty mark) — and do the encode + atomic
         // write OFF the main thread. Encoding the full provider config (hundreds
         // of model entries) + a synchronous file write was a measurable chunk of
         // the per-apply main-thread cost behind the scroll stalls. The in-memory
@@ -2383,7 +2383,7 @@ final class ProviderConfigStore: ObservableObject {
             }
         }
         // Mirror the merged config into SQLite too — but suppress v3
-        // markDirty emission since this update originated INBOUND from
+        // dirty mark emission since this update originated INBOUND from
         // sync (re-emitting it would round-trip the same payload back
         // to cloud, exactly the v2 ping-pong we're trying to escape).
         // The lastSavedSnapshot is also updated so the next mutate's
@@ -2416,7 +2416,7 @@ final class ProviderConfigStore: ObservableObject {
 
         // Fire-and-forget model refreshes for instances left empty.
         // refreshModels handles errors internally and writes back via
-        // replaceEntries — which will markDirty for the next sync round
+        // replaceEntries — which will dirty mark for the next sync round
         // (idempotent if the picker is genuinely empty).
         if !instancesNeedingRefresh.isEmpty {
             logger.info("[ModelList] applyMergedConfigFromSync: \(instancesNeedingRefresh.count) instance(s) have empty model lists, scheduling refresh")
@@ -3387,7 +3387,7 @@ final class ProviderConfigStore: ObservableObject {
 
     /// Create or update one rule, then refresh the cache so the next request sees it.
     ///
-    /// [T-icloud-thinking-rules-sync] Emits a per-record markDirty so the rule reaches
+    /// [T-icloud-thinking-rules-sync] Emits a per-record dirty mark so the rule reaches
     /// peer devices, exactly as instances / entries / groups do.
     @discardableResult
     func saveThinkingRule(_ rule: ThinkingRule, instanceId: String, sortOrder: Int) async -> Bool {
@@ -3402,13 +3402,13 @@ final class ProviderConfigStore: ObservableObject {
     /// Delete one rule locally and propagate the deletion.
     ///
     /// [T-icloud-thinking-rules-sync] The row is really removed (no soft-delete column):
-    /// the anti-resurrection guarantee comes from the tombstone that `markDirty(op:
+    /// the anti-resurrection guarantee comes from the tombstone that `dirty mark(op:
     /// "delete")` writes into `deleted_record_tombstones`, which is the same generic
     /// mechanism Skill / EnvVarItem / Folder / the other provider V3 types use. Without
     /// it, a `fetchRecentV2` that races ahead of the cloud delete would re-pull the
     /// still-live record and the merger would happily re-insert it.
     ///
-    /// markDirty is emitted BEFORE the row is gone is NOT required — the tombstone is
+    /// dirty mark is emitted BEFORE the row is gone is NOT required — the tombstone is
     /// keyed by id and the builder returning nil for a missing row is an accepted
     /// outcome — but the delete op must be emitted regardless of whether the local row
     /// still existed, so a peer's copy is removed even if ours was already gone.

@@ -244,7 +244,7 @@ extension ChatStore {
     /// Delegates the write to `insertCompactMarker` rather than re-deriving its
     /// column list: that table has eleven columns including four legacy
     /// migration fields, and a hand-written copy here would silently rot the
-    /// next time one is added. Its internal `markDirty` is exactly what §8.3
+    /// next time one is added. Its internal `dirty mark` is exactly what §8.3
     /// asks for, so it is left in place.
     func restoreCompactMarker(_ marker: CompactMarker) -> RestoreOutcome {
         var parentExists = false

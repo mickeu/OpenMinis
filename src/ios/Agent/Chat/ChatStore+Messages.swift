@@ -138,7 +138,6 @@ extension ChatStore {
 
             touchedSessions.insert(message.sessionId)
             // Always write dirty mark to DB immediately (crash-safe).
-            // Only the CloudKit upload trigger (scheduleSend) is deferred.
         }
 
         // Touch sessions once per session
@@ -615,7 +614,7 @@ extension ChatStore {
             while sqlite3_step(selectStmt) == SQLITE_ROW {
                 let msgId = String(cString: sqlite3_column_text(selectStmt, 0))
                 toDelete.append(msgId)
-                logger.warning("[EditSync] markDirty Message id=\(msgId.prefix(8)) op=delete — will push tombstone")
+                logger.warning("[EditSync] deleting Message id=\(msgId.prefix(8))")
             }
         }
         sqlite3_finalize(selectStmt)

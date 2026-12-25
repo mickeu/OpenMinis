@@ -182,7 +182,7 @@ extension ChatStore {
 
         // One-shot cleanup: drop legacy v1 dirty rows that have a v2
         // counterpart. Under the V2 engine these have no consumer so they
-        // accumulate forever. The longer-term fix is the markDirty
+        // accumulate forever. The longer-term fix is the dirty mark
         // guard above that no longer writes them in V2 mode, but
         // existing installs still carry the rows from before that fix
         // and from any V2 build that wrote them as dual-write — so
@@ -261,7 +261,7 @@ extension ChatStore {
         // [T-icloud-dirty-table-fresh-install] These two used to be added
         // ~90 lines ABOVE, before the CREATE. On a fresh install the table
         // did not exist yet, so the ALTER failed ("no such table") and the
-        // CREATE then made the table WITHOUT them. Every markDirty INSERT and
+        // CREATE then made the table WITHOUT them. Every dirty mark INSERT and
         // every loadDirtyRecords SELECT names `priority` / `created_at`, so
         // both failed in sqlite3_prepare and returned silently: the device
         // never queued a single upload for its whole first process. It
@@ -336,7 +336,7 @@ extension ChatStore {
         // op=delete but whose inbound merges would otherwise happily re-insert
         // a stale live record fetched by fetchRecentV2 before the cloud delete
         // lands (CKQuery never sees deletions). Currently written for
-        // Skill / EnvVarItem / CompactMarker via the markDirty(op=delete)
+        // Skill / EnvVarItem / CompactMarker via the delete dirty mark
         // chokepoint. Same 30-day TTL prune as the session table.
         exec("""
             CREATE TABLE IF NOT EXISTS deleted_record_tombstones (
@@ -553,7 +553,7 @@ extension ChatStore {
 
     /// One-shot cleanup: drop legacy v1 dirty rows that have a v2 counterpart.
     /// Under the V2 engine these have no consumer so they accumulate forever. The
-    /// longer-term fix is the markDirty guard that no longer writes them in V2
+    /// longer-term fix is the dirty mark guard that no longer writes them in V2
     /// mode, but existing installs still carry rows from before that fix and
     /// from any V2 build that wrote them as dual-write — so sweep them once.
     private func cleanupV1ZombieDirtyRowsIfNeeded() {

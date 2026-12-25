@@ -195,7 +195,7 @@ actor ChatStore {
 
     /// True when the DB cannot actually serve queries after open. After a
     /// device reboot iOS can relaunch the app in the background BEFORE first
-    /// unlock (BGTask / CloudKit push / location session). minis.db carries
+    /// unlock (BGTask / location session). minis.db carries
     /// the default completeUntilFirstUserAuthentication protection class, so
     /// sqlite3_open "succeeds" lazily but every statement fails — the session
     /// list reads as empty and the home screen looks freshly installed until

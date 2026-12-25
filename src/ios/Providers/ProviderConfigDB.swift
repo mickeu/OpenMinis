@@ -1844,7 +1844,7 @@ extension ProviderConfigDB {
 
     // MARK: - V3 sync support (T-icloud-thinking-rules-sync)
 
-    /// The owning instance of a rule, needed by the delete path: `markDirty` is
+    /// The owning instance of a rule, needed by the delete path: `dirty mark` is
     /// keyed by rule id alone, but the caller must know which instance's cache to
     /// refresh. Read BEFORE deleting the row.
     func thinkingRuleInstanceId(id: String) -> String? {
