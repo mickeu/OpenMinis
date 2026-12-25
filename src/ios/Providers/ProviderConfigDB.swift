@@ -6,9 +6,9 @@ private let logger = AppLogger(category: "ProviderConfigDB")
 /// SQLite-backed persistence for ProviderConfig (v3 sync architecture).
 ///
 /// Replaces the file-level last-write-wins of `provider-config.json` with
-/// per-row storage so each instance / entry / group can be synced as its
-/// own CloudKit record. Deletes propagate via CKRecord `op="delete"`
-/// instead of application-layer tombstones — a deleted row is gone for
+/// per-row storage so each instance / entry / group has its own row.
+/// Deletes remove the row instead of application-layer tombstones — a
+/// deleted row is gone for
 /// good and cannot be resurrected by a peer's stale snapshot.
 ///
 /// **Downgrade safety**: `provider-config.json` is kept side-by-side and
@@ -121,7 +121,7 @@ actor ProviderConfigDB {
         if current < 1 {
             // ── v1: initial schema ──
             //
-            // Sync-domain tables: one row per CloudKit V3 record. updated_at
+            // Sync-domain tables: one row per V3 record. updated_at
             // drives LWW. extras_json carries unknown fields from newer
             // builds so we don't round-trip-strip them (the exact failure
             // mode that pinned v2 into a ping-pong loop when a stale build

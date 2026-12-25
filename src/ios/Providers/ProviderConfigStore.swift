@@ -295,7 +295,7 @@ final class ProviderConfigStore: ObservableObject {
         // source of truth. [T-icloud-modelgroup-member-loss]
         // [T-ios-reboot-config-loss] Load with missing-vs-unreadable
         // discrimination. After a device reboot iOS can relaunch the app in
-        // the background BEFORE first unlock (BGTask / CloudKit push /
+        // the background BEFORE first unlock (BGTask /
         // location session); the default file-protection class
         // (completeUntilFirstUserAuthentication) makes provider-config.json
         // unreadable then, and the old silent `.empty` fallback plus any

@@ -5,9 +5,8 @@ import Foundation
 /// their API keys never enter the synchronizable (iCloud) keychain.
 ///
 /// MinisMac's DEBUG `--dev-provider` marks the test provider and the group it
-/// makes, so a test key cannot reach the owner's iCloud: once it went up to
-/// CloudKit's Development environment with its 39 model rows and a second
-/// "Default Models" group, and its keychain items were synchronizable.
+/// makes, so a test key cannot leak into exported configs: it once went out
+/// with its 39 model rows and a second "Default Models" group.
 ///
 /// The ids live in UserDefaults rather than a provider-config column: adding
 /// a column to ProviderConfigDB is a migration, and the marker is only this

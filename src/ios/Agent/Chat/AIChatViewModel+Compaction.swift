@@ -1763,8 +1763,7 @@ extension AIChatViewModel {
     /// consume the budget of the ones after it.
     private func generateCompactSummary(conversationText: String, statusMsg: ChatMessage? = nil) async throws -> String {
         // Resolve the model entry the same way the chat path does — this falls back to the
-        // default group when the session has no binding (e.g. sessions synced from iCloud on
-        // another device, whose provider binding doesn't travel with the CloudKit record).
+        // default group when the session has no binding (e.g. restored from another device).
         //
         // [T-ios-compact-model-fallback] Resolved fresh on every call, and the
         // resolve cache is keyed on `configRevision` / `authRevision`, so a

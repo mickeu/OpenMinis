@@ -21,7 +21,7 @@ private let logger = AppLogger(category: "ChatStore")
 /// Restore-side writes for the backup importer (docs/backup-restore-design.md §8.3).
 ///
 /// These deliberately do NOT reuse `mergeRemoteSession` / `mergeRemoteMessage`.
-/// Those are the CloudKit inbound path and carry three behaviours that are
+/// Those are the sync inbound path and carry three behaviours that are
 /// correct for sync and wrong for a restore:
 ///
 ///  1. **`remote_origin_device_id`** — the sync insert stamps the originating
@@ -33,7 +33,7 @@ private let logger = AppLogger(category: "ChatStore")
 ///     as non-nil and still show the badge.)
 ///  2. **Tombstone resurrection guards** — `isResurrectionOfDeleted` silently
 ///     drops a record whose id was recently deleted locally. That is right for
-///     a late CloudKit echo and wrong for a user explicitly asking to restore a
+///     a late sync echo and wrong for a user explicitly asking to restore a
 ///     backup: they would get a "success" report with rows missing. The
 ///     importer clears the tombstone first (see `clearRestoreTombstone`).
 ///  3. **`SessionActivityTracker` deferral** — a running agent loop makes the

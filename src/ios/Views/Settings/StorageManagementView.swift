@@ -251,7 +251,7 @@ class StorageManagementViewModel: ObservableObject {
     ///
     /// Deliberately NOT a blind wipe of Library/Caches. On device it holds
     /// `InputAttachments` (attachments sitting in an unsent composer draft),
-    /// CloudKit's and the system's own caches, and URLCache/WebKit stores that
+    /// the system's own caches, and URLCache/WebKit stores that
     /// are open while the app runs. So:
     ///   * all logs (daily + crash) via LoggingManager, which also drops the
     ///     open file handle so logging continues into a fresh file;
