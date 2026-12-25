@@ -58,7 +58,7 @@ enum AvatarOwnClipError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .format:
-            return AppLocalized("MP4 or MOV with H.264 or HEVC video only")
+            return AppLocalized("MP4, MOV or M4V with H.264 or HEVC video only")
         case .tooLong:
             return AppLocalized("The clip is longer than 15 seconds")
         case .tooLarge:
@@ -125,7 +125,7 @@ enum AvatarOwnClipStore {
         let cm = try? await asset.load(.duration)
         let seconds = cm.map { CMTimeGetSeconds($0) } ?? .nan
         guard seconds.isFinite, seconds > 0 else { throw AvatarOwnClipError.unreadable }
-        if seconds > maxSeconds + 0.99 { throw AvatarOwnClipError.tooLong }
+        if seconds > maxSeconds + 0.05 { throw AvatarOwnClipError.tooLong }
 
         let bytes = ((try? FileManager.default.attributesOfItem(atPath: source.path))?[.size] as? NSNumber)?.int64Value ?? 0
         if bytes > maxBytes { throw AvatarOwnClipError.tooLarge }
@@ -205,7 +205,7 @@ struct AvatarStudioView: View {
                 Text(AppLocalized("Your own clip"))
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(AppLocalized("A short video of yours plays as the face at rest, and the other moods fall back to it. MP4 or MOV with H.264 or HEVC video, up to 15 seconds and 30 MB; it plays muted in a loop."))
+                    Text(AppLocalized("A short video of yours plays as the face at rest, and the other moods fall back to it. MP4, MOV or M4V with H.264 or HEVC video, up to 15 seconds and 30 MB; it plays muted in a loop."))
                     Text(AppLocalized("The clip stays on this phone. It is not uploaded to the cloud or synced to your other devices."))
                 }
             }
