@@ -142,8 +142,8 @@ final class AvatarAutoLook: ObservableObject {
         }
     }
 
-    /// 当前 look 的某个 mood 姿态图（idle 也有全尺寸 `moods/idle.png`，供视频首帧用；
-    /// 导航头像 idle 仍显示 `soul.icon`）。
+    /// 当前 look 的某个 mood 姿态图（含 idle 的全尺寸 `moods/idle.png`；聊天页头像优先用它，
+    /// 没有换装产物时才回退 App 内置那一套）。
     static func moodImage(_ mood: AvatarMood) -> UIImage? {
         UIImage(contentsOfFile: moodsDir.appendingPathComponent(mood.rawValue + ".png").path)
     }
