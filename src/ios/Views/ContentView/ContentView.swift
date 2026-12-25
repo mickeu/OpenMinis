@@ -579,7 +579,8 @@ struct ContentView: View {
     /// override where the user just chose to be.
     static let pendingBackgroundNavigationTTL: TimeInterval = 90
 
-    var body: some View {
+    /// 主体几何布局（拆出 body 降低 SwiftUI 类型检查复杂度）。
+    private var contentBody: some View {
         GeometryReader { geo in
             // [FIX-261107-20] Rotating an iPhone Plus / Pro Max flips the size
             // class, which swaps the split view for the stack. That rebuilds
@@ -1143,6 +1144,10 @@ struct ContentView: View {
             didInitialLoad = true
             fetchAlarmsIfNeeded()
         }
+    }
+
+    var body: some View {
+        contentBody
         .onReceive(NotificationCenter.default.publisher(for: .sessionListDidChange)) { _ in
             // [T-ios-state-publish-offmain-crash] cloud-sync fetch fires off-main;
             // force the @State write onto the main thread.
