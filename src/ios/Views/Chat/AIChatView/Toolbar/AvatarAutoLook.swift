@@ -49,6 +49,9 @@ final class AvatarAutoLook: ObservableObject {
         var lastSlotKey: String?
         var lastChangeAt: Date?
         var lastPrompt: String?
+        /// 失败退避：同一时段失败后 30 分钟内不再重试（否则每 5 分钟的 tick 会反复发真实请求）。
+        var lastFailureKey: String?
+        var lastFailureAt: Date?
     }
 
     struct Slot {
@@ -176,7 +179,10 @@ final class AvatarAutoLook: ObservableObject {
     func checkIfNeeded() {
         guard !isWorking else { return }
         let slot = Self.currentSlot()
-        guard loadState().lastSlotKey != slot.key else { return }
+        let state = loadState()
+        guard state.lastSlotKey != slot.key else { return }
+        if state.lastFailureKey == slot.key, let t = state.lastFailureAt,
+           Date().timeIntervalSince(t) < 1800 { return }
         start(slot: slot)
     }
 
@@ -194,7 +200,9 @@ final class AvatarAutoLook: ObservableObject {
                 try? transparentIdle.write(to: Self.moodsDir.appendingPathComponent("idle.png"), options: .atomic)
                 // 先写各 mood 姿态图（图生图，走同一张 idle 作参考；无 image_input 就跳过）。
                 if let entry = Self.editableEntry() {
-                    let ref = Self.removingBackground(Self.currentIconPNG() ?? idlePNG) ?? idlePNG
+                    // 参考图用刚抠好的新 idle（之前取 currentIconPNG() 是上一个时段/用户的旧图，
+                    // 从第二次换装起 mood 图会穿上一时段的衣服）。
+                    let ref = transparentIdle
                     try? FileManager.default.createDirectory(at: Self.moodsDir, withIntermediateDirectories: true)
                     for mood in [AvatarMood.working, .waiting, .happy, .error] {
                         let prompt = "以这张图片里的同一角色为参考，只改姿势和道具：" + Self.moodPrompt(mood)
@@ -230,6 +238,10 @@ final class AvatarAutoLook: ObservableObject {
                 MinisToast.show(AppLocalized("Changed look"))
             } catch {
                 lastError = error.localizedDescription
+                var st = loadState()
+                st.lastFailureKey = slot.key
+                st.lastFailureAt = Date()
+                saveState(st)
             }
         }
     }
@@ -332,7 +344,12 @@ final class AvatarAutoLook: ObservableObject {
                 }
             }
         }
-        if let data = try? Data(contentsOf: outURL), !data.isEmpty { return data }
+        if let data = try? Data(contentsOf: outURL), !data.isEmpty {
+            // 读回后删掉 UUID 临时 PNG（否则每次换装留 5 张垃圾在 AvatarStudio 里）。
+            try? FileManager.default.removeItem(at: outURL)
+            return data
+        }
+        try? FileManager.default.removeItem(at: outURL)
         throw AvatarLookError.generationFailed((result["error"] as? String) ?? "no output file")
     }
 
