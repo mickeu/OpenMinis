@@ -3461,31 +3461,6 @@ enum ModelRefreshError: LocalizedError {
 enum ProviderKeychainHelper {
     private static let account = "api-key"
 
-    /// UserDefaults key for the local "last saved at" timestamp of an API key.
-    /// Used for iCloud sync LWW: when a newer device uploads a rotated key, receiving
-    /// devices compare `remote.updatedAt` against this stamp to decide whether to
-    /// overwrite the local Keychain entry.
-    private static func apiKeySavedAtUDKey(instanceId: String) -> String {
-        "providerKey.savedAt.\(instanceId)"
-    }
-
-    /// Timestamp of the last local save for this instance's API key, or
-    /// `.distantPast` if never stamped (legacy entries written before this field existed).
-    static func apiKeySavedAt(instanceId: String) -> Date {
-        let ud = UserDefaults.standard
-        if let ts = ud.object(forKey: apiKeySavedAtUDKey(instanceId: instanceId)) as? Date {
-            return ts
-        }
-        return .distantPast
-    }
-
-    /// Stamp the "saved at" time for this instance's API key. Called automatically by
-    /// `saveAPIKey`; exposed for the iCloud import path to record when a remote update
-    /// won and was applied locally.
-    static func stampAPIKeySavedAt(_ date: Date, instanceId: String) {
-        UserDefaults.standard.set(date, forKey: apiKeySavedAtUDKey(instanceId: instanceId))
-    }
-
     static func saveAPIKey(_ key: String, instanceId: String, caller: String = #function) {
         let service = "com.openminis.app.provider.\(instanceId)"
         // Delete both legacy (non-sync) and synchronizable entries
@@ -3498,18 +3473,13 @@ enum ProviderKeychainHelper {
         var syncDelete = deleteQuery
         syncDelete[kSecAttrSynchronizable as String] = true
         SecItemDelete(syncDelete as CFDictionary)
-        // Save with iCloud Keychain sync enabled - except the key of a provider
-        // kept on this device (MinisMac --dev-provider), which must not reach
-        // iCloud Keychain either.
-        let synchronizable = LocalOnlyProviders.rules.keySynchronizable(instanceID: instanceId)
+        // Stored on this device only: iCloud Keychain sync is gone.
         var addQuery = deleteQuery
         addQuery[kSecValueData as String] = Data(key.utf8)
         addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        addQuery[kSecAttrSynchronizable as String] = synchronizable
+        addQuery[kSecAttrSynchronizable as String] = false
         let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
-        // Stamp the local save time for iCloud LWW conflict resolution.
-        stampAPIKeySavedAt(Date(), instanceId: instanceId)
-        AppLogger(category: "Keychain").info("write apiKey instanceId=\(instanceId.prefix(8)) keyLen=\(key.count) sync=\(synchronizable) addStatus=\(addStatus) caller=\(caller)")
+        AppLogger(category: "Keychain").info("write apiKey instanceId=\(instanceId.prefix(8)) keyLen=\(key.count) addStatus=\(addStatus) caller=\(caller)")
         // Refresh credential-derived UI (provider list "configured" dot, etc).
         notifyAuthChanged(instanceId: instanceId)
     }
@@ -3583,9 +3553,6 @@ enum ProviderKeychainHelper {
         var syncQuery = query
         syncQuery[kSecAttrSynchronizable as String] = true
         let s2 = SecItemDelete(syncQuery as CFDictionary)
-        // Clear the LWW stamp so any subsequent import (e.g. rebinding from another
-        // device) isn't blocked by a stale "local is newer" comparison.
-        UserDefaults.standard.removeObject(forKey: apiKeySavedAtUDKey(instanceId: instanceId))
         AppLogger(category: "Keychain").info("delete apiKey instanceId=\(instanceId.prefix(8)) legacyStatus=\(s1) syncStatus=\(s2) caller=\(caller)")
         notifyAuthChanged(instanceId: instanceId)
     }
@@ -3624,7 +3591,7 @@ enum ProviderKeychainHelper {
         var addQuery = deleteQuery
         addQuery[kSecValueData as String] = data
         addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        addQuery[kSecAttrSynchronizable as String] = true
+        addQuery[kSecAttrSynchronizable as String] = false
         let status = SecItemAdd(addQuery as CFDictionary, nil)
         if status != errSecSuccess {
             AppLogger(category: "Keychain").warning("write rawOAuthToken instanceId=\(instanceId.prefix(8)) status=\(status)")
@@ -3666,7 +3633,7 @@ enum ProviderKeychainHelper {
         var addQuery = deleteQuery
         addQuery[kSecValueData as String] = data
         addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        addQuery[kSecAttrSynchronizable as String] = true
+        addQuery[kSecAttrSynchronizable as String] = false
         let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
         AppLogger(category: "Keychain").info("write oauthToken instanceId=\(instanceId.prefix(8)) blobLen=\(data.count) addStatus=\(addStatus) caller=\(caller)")
         clearOAuthNeedsReauth(instanceId: instanceId)
@@ -3843,7 +3810,7 @@ enum ProviderKeychainHelper {
         var addQuery = deleteQuery
         addQuery[kSecValueData as String] = Data(value.utf8)
         addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        addQuery[kSecAttrSynchronizable as String] = true
+        addQuery[kSecAttrSynchronizable as String] = false
         let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
         AppLogger(category: "Keychain").info("write oauthString instanceId=\(instanceId.prefix(8)) acct=\(account) valLen=\(value.count) addStatus=\(addStatus) caller=\(caller)")
         notifyAuthChanged(instanceId: instanceId)

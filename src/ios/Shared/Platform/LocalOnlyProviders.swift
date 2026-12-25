@@ -55,8 +55,5 @@ enum LocalOnlyProviders {
         func groupReference(_ groupID: String?) -> String? {
             groupID.flatMap { keepsGroup($0) ? $0 : nil }
         }
-
-        /// The keychain item for this instance's key may sync through iCloud.
-        func keySynchronizable(instanceID: String) -> Bool { keepsInstance(instanceID) }
     }
 }

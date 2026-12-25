@@ -255,42 +255,40 @@ final class EnvVarStore: ObservableObject {
     /// is now persisted.
     @discardableResult
     nonisolated private static func saveValue(_ value: String, forKey key: String) -> Bool {
-        let syncMatch: [String: Any] = [
+        let match: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
             kSecAttrAccount as String: key,
-            kSecAttrSynchronizable as String: true,
         ]
         let attrs: [String: Any] = [
             kSecValueData as String: Data(value.utf8),
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
         ]
 
-        // Remove any legacy NON-synchronizable item for this key so reads
-        // (which prefer the sync item) don't shadow it — but do this only
-        // after we know the sync write will be attempted, and never let its
-        // result blank the value.
-        func dropLegacyNonSyncItem() {
-            var legacy = syncMatch
-            legacy[kSecAttrSynchronizable as String] = false
-            SecItemDelete(legacy as CFDictionary)
+        // iCloud Keychain sync is gone: the value is stored on this device
+        // only, and any synchronizable copy left from before is removed once
+        // the local write succeeds.
+        func dropLegacySyncItem() {
+            var sync = match
+            sync[kSecAttrSynchronizable as String] = true
+            SecItemDelete(sync as CFDictionary)
         }
 
-        var status = SecItemUpdate(syncMatch as CFDictionary, attrs as CFDictionary)
+        var status = SecItemUpdate(match as CFDictionary, attrs as CFDictionary)
         if status == errSecItemNotFound {
-            var addQuery = syncMatch
+            var addQuery = match
             addQuery.merge(attrs) { _, new in new }
             status = SecItemAdd(addQuery as CFDictionary, nil)
-            // Lost a race: the item appeared between our update and add
-            // (replication or a concurrent write). Update it instead of
-            // failing — this is the exact case that used to blank the value.
+            // Lost a race: the item appeared between our update and add. Update
+            // it instead of failing — this is the exact case that used to blank
+            // the value.
             if status == errSecDuplicateItem {
-                status = SecItemUpdate(syncMatch as CFDictionary, attrs as CFDictionary)
+                status = SecItemUpdate(match as CFDictionary, attrs as CFDictionary)
             }
         }
 
         if status == errSecSuccess {
-            dropLegacyNonSyncItem()
+            dropLegacySyncItem()
             // [T-envvar-redactor-main-thread-keychain] A VALUE can change
             // without `saveEntries()` running (the sync path writes values
             // directly), so the redactor's cache has to be dropped here too or
