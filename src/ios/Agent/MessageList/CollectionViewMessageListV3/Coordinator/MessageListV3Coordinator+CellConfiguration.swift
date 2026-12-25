@@ -104,6 +104,8 @@ extension CollectionViewMessageListV3.Coordinator {
                     // [T-in-chat-search] Same reason: the search highlights
                     // must be handed to every hosted cell explicitly.
                     .environment(\.chatSearchHighlights, vm.chatSearch.highlights)
+                    // ToolLiveSheet 在 cell 里弹出时读 chatSessionId（minis 链接按会话路由）。
+                    .environment(\.chatSessionId, vm.sessionId)
                 }.minSize(width: 0, height: 0).margins(.all, 0)
                 cell.applyContentConfiguration(config)
 
@@ -392,7 +394,8 @@ extension CollectionViewMessageListV3.Coordinator {
                             block: block,
                             toolBlocks: toolBlocks,
                             toolSnapshots: bridge.toolSnapshots,
-                            browserPool: bridge.browserPool
+                            browserPool: bridge.browserPool,
+                            sessionId: self.vm?.sessionId
                         )
                     }
                     // Dismiss is handled by sheetPresenter.onDismiss (set in attach)

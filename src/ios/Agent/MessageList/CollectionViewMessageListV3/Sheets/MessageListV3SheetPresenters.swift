@@ -28,6 +28,9 @@ final class ToolSheetPresenter: ObservableObject {
         let toolBlocks: [AssistantBlock]
         let toolSnapshots: [ToolSnapshotItem]
         let browserPool: BrowserTabPool?
+        /// 该列表所属会话：ToolLiveSheet 在独立 UIHostingController 里，环境值拿不到聊天页注入，
+        /// 由 SheetOverlayView 显式注入 chatSessionId（minis 链接按会话路由要用）。
+        let sessionId: String?
     }
 
     @Published var sheetData: SheetData?
@@ -82,6 +85,7 @@ struct SheetOverlayView: View {
                     onBrowserTakeover: toolPresenter.onBrowserTakeover,
                     onTakeoverDone: toolPresenter.onTakeoverDone
                 )
+                .environment(\.chatSessionId, data.sessionId)
             }
             .onChange(of: toolPresenter.sheetData?.id) { newVal in
                 if newVal == nil {

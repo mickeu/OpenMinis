@@ -243,7 +243,8 @@ final class AvatarAutoLook: ObservableObject {
                 try? FileManager.default.createDirectory(at: Self.moodsDir, withIntermediateDirectories: true)
                 try? transparentIdle.write(to: Self.moodURL(.idle), options: .atomic)
                 var staged: [AvatarMood] = []
-                if let entry = Self.editableEntry() {
+                let editable = Self.editableEntry()
+                if let entry = editable {
                     // 参考图用刚抠好的新 idle（之前取 currentIconPNG() 是上一个时段/用户的旧图，
                     // 从第二次换装起 mood 图会穿上一时段的衣服）。
                     let ref = transparentIdle
@@ -260,14 +261,18 @@ final class AvatarAutoLook: ObservableObject {
                         }
                     }
                 }
-                for mood in [AvatarMood.working, .waiting, .happy, .error] {
-                    let dst = Self.moodURL(mood)
-                    let tmp = Self.stagedMoodURL(mood)
-                    try? FileManager.default.removeItem(at: dst)
-                    if staged.contains(mood) { try? FileManager.default.moveItem(at: tmp, to: dst) }
-                    try? FileManager.default.removeItem(at: tmp)
+                // 没有 image_input 模型（只有文生图）时根本没尝试生成姿态图：保留旧图不动，
+                // 不能把四张旧图当成「生成失败」全删。
+                if editable != nil {
+                    for mood in [AvatarMood.working, .waiting, .happy, .error] {
+                        let dst = Self.moodURL(mood)
+                        let tmp = Self.stagedMoodURL(mood)
+                        try? FileManager.default.removeItem(at: dst)
+                        if staged.contains(mood) { try? FileManager.default.moveItem(at: tmp, to: dst) }
+                        try? FileManager.default.removeItem(at: tmp)
+                    }
                 }
-                // 姿态图这一半也换完了，才记「本时段换装完成」。
+                // 姿态图这一半也处理完了，才记「本时段换装完成」。
                 st.moodsSlotKey = slot.key
                 saveState(st)
                 NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
