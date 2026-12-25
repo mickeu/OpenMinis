@@ -52360,6 +52360,28 @@
         }
       }
     },
+    "Default shares the Idle clip: a short video of yours plays when the avatar is at rest. MP4, MOV or M4V with H.264 or HEVC video, up to 15 seconds and 30 MB; it plays muted in a loop." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default shares the Idle clip: a short video of yours plays when the avatar is at rest. MP4, MOV or M4V with H.264 or HEVC video, up to 15 seconds and 30 MB; it plays muted in a loop."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认和待命共用同一段：你的短视频会在待命时静音循环播放。支持 MP4、MOV 或 M4V，视频编码为 H.264 或 HEVC，最长 15 秒、最大 30 MB。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預設和待命共用同一段：你的短影片會在待命時靜音循環播放。支援 MP4、MOV 或 M4V，影片編碼為 H.264 或 HEVC，最長 15 秒、最大 30 MB。"
+          }
+        }
+      }
+    },
     "Default thinking level" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -499880,28 +499902,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定鬧鐘"
-          }
-        }
-      }
-    },
-    "A short video of yours plays as the face at rest, and the other moods fall back to it. MP4, MOV or M4V with H.264 or HEVC video, up to 15 seconds and 30 MB; it plays muted in a loop." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A short video of yours plays as the face at rest, and the other moods fall back to it. MP4, MOV or M4V with H.264 or HEVC video, up to 15 seconds and 30 MB; it plays muted in a loop."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你自己的短视频会作为待机时的形象静音循环播放，其他状态也沿用它。支持 MP4、MOV 或 M4V，视频编码为 H.264 或 HEVC，最长 15 秒、最大 30 MB。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你自己的短影片會作為待機時的形象靜音循環播放，其他狀態也沿用它。支援 MP4、MOV 或 M4V，影片編碼為 H.264 或 HEVC，最長 15 秒、最大 30 MB。"
           }
         }
       }

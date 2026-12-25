@@ -3,10 +3,10 @@
 //  Minis - settings
 //
 //  [T-avatar-ownclip] 头像工作室：你自己的视频（照 nanoMuse 的 OwnClip / NanoMuseOwnClip.swift）。
-//  6 个槽位：默认 + 5 个 mood（idle / working / waiting / happy / error）。
+//  6 个槽位：默认（与待命 Idle 共用一套，落同一份 `own-idle`）+ 5 个 mood（idle / working / waiting / happy / error）。
 //  规则同 nanoMuse：MP4 / MOV / M4V、H.264 或 HEVC、≤ 15 秒、≤ 30 MB、静音循环播放。
-//  文件只落本机 `memory/AvatarStudio/motion/own.{mp4,mov}` 与 `own-<mood>.{mp4,mov}`，
-//  不上云、不同步；查找顺序见 AvatarAutoLook.motionVideo（own-<mood> → own → 自动生成）。
+//  文件只落本机 `memory/AvatarStudio/motion/own-<mood>.{mp4,mov}`，
+//  不上云、不同步；查找顺序见 AvatarAutoLook.motionVideo（own-<mood> → 自动生成 → 内置）。
 //
 
 import AVFoundation
@@ -34,11 +34,10 @@ enum AvatarOwnClipSlot: String, CaseIterable, Identifiable {
         }
     }
 
-    /// nil = 默认槽（所有 mood 的兜底）。
-    var mood: AvatarMood? {
+    /// 默认槽 = 待命（idle）那一套：两个入口共用同一份 `own-idle.*`（内置/自动生成也按 idle 走）。
+    var mood: AvatarMood {
         switch self {
-        case .default: return nil
-        case .idle: return .idle
+        case .default, .idle: return .idle
         case .working: return .working
         case .waiting: return .waiting
         case .happy: return .happy
@@ -79,10 +78,7 @@ enum AvatarOwnClipStore {
 
     private static var dir: URL { AvatarAutoLook.motionDir }
 
-    static func baseName(_ slot: AvatarOwnClipSlot) -> String {
-        if let mood = slot.mood { return "own-" + mood.rawValue }
-        return "own"
-    }
+    static func baseName(_ slot: AvatarOwnClipSlot) -> String { "own-" + slot.mood.rawValue }
 
     static func fileURL(_ slot: AvatarOwnClipSlot) -> URL? {
         let base = baseName(slot)
@@ -153,7 +149,7 @@ enum AvatarOwnClipStore {
             throw error
         }
         if hadOld { try? fm.removeItem(at: backup) }
-        // 旧文件若是别的扩展名（例如 old own.mov → new own.mp4），一并清掉
+        // 旧文件若是别的扩展名（例如 old own-idle.mov → new own-idle.mp4），一并清掉
         for other in extents where other != ext {
             let url = dir.appendingPathComponent(baseName(slot) + "." + other)
             if fm.fileExists(atPath: url.path) { try? fm.removeItem(at: url) }
@@ -225,7 +221,7 @@ struct AvatarStudioView: View {
                 Text(AppLocalized("Your own clip"))
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(AppLocalized("A short video of yours plays as the face at rest, and the other moods fall back to it. MP4, MOV or M4V with H.264 or HEVC video, up to 15 seconds and 30 MB; it plays muted in a loop."))
+                    Text(AppLocalized("Default shares the Idle clip: a short video of yours plays when the avatar is at rest. MP4, MOV or M4V with H.264 or HEVC video, up to 15 seconds and 30 MB; it plays muted in a loop."))
                     Text(AppLocalized("The clip stays on this phone. It is not uploaded to the cloud or synced to your other devices."))
                 }
             }

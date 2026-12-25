@@ -158,12 +158,12 @@ final class AvatarAutoLook: ObservableObject {
     }
 
     /// `motion/<mood>.mp4` 或 `.mov`（ProRes 4444 带 alpha 的透明视频）；没有返回 nil。
-    /// [T-avatar-ownclip] 先看用户自己上传的 clip（nanoMuse OwnClip 同款）：
-    /// `motion/own-<mood>.*` → `motion/own.*` → 自动生成的 `motion/<mood>.*`。
+    /// [T-avatar-ownclip] 先看用户自己上传的 clip（nanoMuse OwnClip 同款，默认槽 = idle）：
+    /// `motion/own-<mood>.*` → 自动生成的 `motion/<mood>.*`。
     static var motionDir: URL { studioDir.appendingPathComponent("motion", isDirectory: true) }
 
     static func motionVideo(_ mood: AvatarMood) -> URL? {
-        for name in ["own-" + mood.rawValue, "own", mood.rawValue] {
+        for name in ["own-" + mood.rawValue, mood.rawValue] {
             for ext in ["mp4", "mov", "m4v"] {
                 let url = motionDir.appendingPathComponent(name + "." + ext)
                 if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber,
@@ -447,10 +447,9 @@ final class AvatarAutoLook: ObservableObject {
             : [AvatarMood.idle]
         for mood in videoMoods {
             guard generation == animateGeneration else { return }
-            // 用户自己上传的 clip 永远优先显示（own-<mood> / own），自动生成的同 mood 会被遮住，
-            // 不再白花一次付费图生视频。
-            let hasOwnClip = AvatarOwnClipStore.fileURL(.default) != nil
-                || AvatarOwnClipSlot(rawValue: mood.rawValue).flatMap { AvatarOwnClipStore.fileURL($0) } != nil
+            // 用户自己上传的 clip 永远优先显示（own-<mood>；默认槽与 idle 共用），自动生成的同 mood
+            // 会被遮住，不再白花一次付费图生视频。
+            let hasOwnClip = AvatarOwnClipSlot(rawValue: mood.rawValue).flatMap { AvatarOwnClipStore.fileURL($0) } != nil
             if hasOwnClip { continue }
             let frame: Data? = moodImage(mood)?.pngData()
             guard let frame else { continue }
