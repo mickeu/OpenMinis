@@ -337,12 +337,16 @@ struct AvatarStudioView: View {
             photoItem = nil
             if photoSlot == slot { photoSlot = nil }
         }
+        // 校验失败（超长/超体积/格式不对）也会走到 catch：临时拷贝必须在两种出口都删掉，
+        // 不能只在 install 成功后删，否则每次失败都在 tmp 里留一份原片。
+        var tempURL: URL?
+        defer { if let u = tempURL { try? FileManager.default.removeItem(at: u) } }
         do {
             guard let movie = try await item.loadTransferable(type: AvatarOwnClipMovie.self) else {
                 throw AvatarOwnClipError.unreadable
             }
+            tempURL = movie.url
             try await AvatarOwnClipStore.install(from: movie.url, slot: slot)
-            try? FileManager.default.removeItem(at: movie.url)
             reload()
         } catch {
             errorMessage = error.localizedDescription

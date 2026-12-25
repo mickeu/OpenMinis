@@ -460,11 +460,11 @@ final class AvatarAutoLook: ObservableObject {
                 prompt: motionPrompt(mood), seconds: 4) else { continue }
             // 生成期间已经换到下一套 look：这张是旧造型的视频，丢掉。
             guard generation == animateGeneration else { return }
-            try? mp4.write(to: motionDir.appendingPathComponent(mood.rawValue + ".mp4"),
-                           options: .atomic)
+            guard (try? mp4.write(to: motionDir.appendingPathComponent(mood.rawValue + ".mp4"),
+                                  options: .atomic)) != nil else { continue }
+            // 每写完一段就通知：不等四段全跑完（每段要上传+轮询数分钟）才换动态头像。
+            NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
         }
-        guard generation == animateGeneration else { return }
-        NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
     }
 
     /// 删掉自动生成的 `motion/<mood>.*`；用户自传的 `own*` 不动。
