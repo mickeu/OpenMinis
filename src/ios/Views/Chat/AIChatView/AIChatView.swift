@@ -1216,6 +1216,12 @@ struct AIChatView: View {
             }
             return .systemAction
         })
+        // 输入框占位用 soulName 的旧名（"Message %@ …" / 提示轮播）。原来只在旧导航栏
+        // titleView 里跟着 .soulMdChanged 刷新，标题删掉后这里补回——不然在会话上的设置页
+        // 改完 Soul 名字，占位文案会一直停在旧名直到重进会话。
+        .onReceive(NotificationCenter.default.publisher(for: .soulMdChanged)) { _ in
+            soulName = SoulDiag.nameForUI("AIChatView.onReceive")
+        }
         .environment(\.openImageGallery, OpenImageGalleryAction { presentation in
             imageGallery = presentation
         })
