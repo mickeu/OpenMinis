@@ -63,7 +63,14 @@ struct ChatNavAvatar: View {
 
     var body: some View {
         ZStack {
-                Circle().fill(Self.discColor)
+                // iOS 26 液态玻璃（与全局一致）：玻璃画在内容下面，老系统仍是原来的实色圆盘。
+                if #available(iOS 26.0, *) {
+                    Color.clear
+                        .frame(width: size, height: size)
+                        .glassEffect(.regular, in: .circle)
+                } else {
+                    Circle().fill(Self.discColor)
+                }
                 Group {
                     if let motionURL {
                         AvatarMotionView(url: motionURL)
