@@ -62,7 +62,7 @@ extension AIChatView {
                         .foregroundStyle(ChatColors.primaryText)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .frame(maxWidth: 84, alignment: .leading)
+                        .layoutPriority(1)
                     Image(systemName: "chevron.down")
                         .font(.system(size: 8, weight: .semibold))
                         .foregroundStyle(ChatColors.tertiaryText)
@@ -79,11 +79,14 @@ extension AIChatView {
             .accessibilityHint(Text("Opens the model picker", comment: "VoiceOver hint for the model picker button"))
             .accessibilityAddTraits(.isButton)
 
+            Spacer(minLength: 4)
             if showThinking {
                 thinkingLevelBadge
                     .fixedSize()
             }
         }
+        // 头像居中后，导航栏左侧剩余空间全给这一排：模型名在左、思考强度贴最右。
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
         .background(
@@ -239,7 +242,7 @@ extension AIChatView {
                 .font(.system(size: 8, weight: .medium))
         }
         .foregroundStyle(ChatColors.secondaryText)
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 3)
         .padding(.vertical, 1)
         .background(Capsule().fill(Color.secondary.opacity(0.10)))
         .onTapGesture {
