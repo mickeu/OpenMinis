@@ -500412,6 +500412,50 @@
         }
       }
     },
+    "\\(modelName), group, not signed in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\\(modelName), group, not signed in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\\(modelName)，分组，未登录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\\(modelName)，群組，未登入"
+          }
+        }
+      }
+    },
+    "\\(modelName), group, signed in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\\(modelName), group, signed in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\\(modelName)，分组，已登录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\\(modelName)，群組，已登入"
+          }
+        }
+      }
+    },
     "\\(modelName), not signed in" : {
       "localizations" : {
         "en" : {
