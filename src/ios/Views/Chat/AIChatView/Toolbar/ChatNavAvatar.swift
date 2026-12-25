@@ -35,6 +35,8 @@ struct ChatNavAvatar: View {
     /// 视频文件的 mtime+size 戳：own 文件路径固定（own.mp4 / own-<mood>.mp4），
     /// 替换内容后 URL 不变，必须靠它让 SwiftUI 重建 AvatarMotionView（否则播放器不重载）。
     @State private var motionKey: String = ""
+    /// 每次 `.avatarMoodsChanged` 自增：即使新文件 mtime+size 与旧文件恰好相同，也能让播放器重建。
+    @State private var moodGeneration: Int = 0
     @State private var happyUntil = Date.distantPast
 
     /// nanoMuse 的 `NanoMuseTones.disc`（浅 #F1EFEB；暗色用深灰）。
@@ -64,7 +66,7 @@ struct ChatNavAvatar: View {
                 Group {
                     if let motionURL {
                         AvatarMotionView(url: motionURL)
-                            .id("motion-" + mood.rawValue + "-" + motionKey)
+                            .id("motion-" + mood.rawValue + "-" + motionKey + "-" + String(moodGeneration))
                     } else if let moodImage {
                         Image(uiImage: moodImage)
                             .resizable()
@@ -106,6 +108,7 @@ struct ChatNavAvatar: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .avatarMoodsChanged)) { _ in
+            moodGeneration &+= 1
             refreshMood(animated: true)
         }
         .onReceive(tick) { _ in

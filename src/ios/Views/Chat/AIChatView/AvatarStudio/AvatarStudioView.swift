@@ -104,6 +104,9 @@ enum AvatarOwnClipStore {
     /// 校验（格式 → 时长 → 体积，nanoMuse `check()` 的顺序）后把 source 拷进 motion/。
     /// 用 async load（`load(.isPlayable)` / `loadTracks` / `load(.formatDescriptions)`）：
     /// 拿到的是类型化的 `CMFormatDescription`，不用强转；损坏/未下载完的文件也在这里被挡下。
+    /// @MainActor：`await` 之后仍回主线程发 `.avatarMoodsChanged`（否则 nonisolated async 在全局执行器上
+    /// 投递通知，ChatNavAvatar 的 @State 会从后台线程被改）。
+    @MainActor
     static func install(from source: URL, slot: AvatarOwnClipSlot) async throws {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
