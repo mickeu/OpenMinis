@@ -14,6 +14,8 @@ struct SoulSettingsView: View {
     @State private var icon: String = SoulMetadata.default.icon
     /// 上一次从 SoulStore 同步到的 icon：用来分辨「用户正在改 icon」与「icon 只是没动过」。
     @State private var storeIcon: String = SoulMetadata.default.icon
+    /// 同上，name：会话页长按头像改名写盘后，只在用户没动过 name 时同步。
+    @State private var storeName: String = SoulMetadata.default.name
     @State private var showIconOptions = false
     @State private var showEmojiPrompt = false
     @State private var emojiDraft = ""
@@ -109,18 +111,19 @@ struct SoulSettingsView: View {
                 reload()
             }
         }
-        // 别处写了 SOUL.md（自动换装会更新 icon）：没在编辑就整页刷新；正在编辑只同步 icon，
-        // 不把用户未保存的 name/body 冲掉，也不让保存时把新 icon 盖回旧值。
-        // 用户正在改 icon 时（icon != storeIcon）保留他的编辑，不拿后台换装的 icon 覆盖。
+        // 别处写了 SOUL.md（自动换装更新 icon；会话页长按头像改名更新 name）：
+        // 没在编辑就整页刷新；正在编辑只同步「用户没动过」的字段，不把未保存的编辑冲掉，
+        // 也不让保存时把后台的新值盖回旧的。
         .onReceive(NotificationCenter.default.publisher(for: .soulMdChanged)) { _ in
             if isDirty {
-                let fresh = SoulStore.cachedMetadata.icon
-                if icon == storeIcon, icon != fresh {
-                    icon = fresh
-                    // 同步刷进 loadedRef：否则用户把别的字段改回原样后 isDirty 仍恒为 true。
-                    loadedRef.value.metadata.icon = fresh
-                }
-                storeIcon = fresh
+                let fresh = SoulStore.cachedMetadata
+                if icon == storeIcon, icon != fresh.icon { icon = fresh.icon }
+                if name == storeName, name != fresh.name { name = fresh.name }
+                // 同步刷进 loadedRef：否则用户把别的字段改回原样后 isDirty 仍恒为 true。
+                loadedRef.value.metadata.icon = fresh.icon
+                loadedRef.value.metadata.name = fresh.name
+                storeIcon = fresh.icon
+                storeName = fresh.name
             } else {
                 reload()
             }
@@ -325,6 +328,7 @@ struct SoulSettingsView: View {
         rawEmoji = file.metadata.emoji
         icon = file.metadata.icon
         storeIcon = file.metadata.icon
+        storeName = file.metadata.name
         style = file.metadata.style
         lang = file.metadata.lang
         bodyText = file.body
@@ -338,6 +342,7 @@ struct SoulSettingsView: View {
             try SoulStore.save(f)
             loadedRef.value = f
             storeIcon = f.metadata.icon
+            storeName = f.metadata.name
             saveError = nil
             // [UI-261105-01] Same floating "Saved" toast as the GLOBAL.md and
             // SKILL.md editors (it also stays above the keyboard).
