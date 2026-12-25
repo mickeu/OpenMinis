@@ -228,12 +228,12 @@ struct ChatToolbarHost<Leading: View, Trailing: View>: View, Equatable {
             .frame(width: 0, height: 0)
             .allowsHitTesting(false)
             .toolbar {
-                // [T-avatar-nav] 动态头像居中（.principal），不带名字；返回键在
-                // AIChatView 里 navigationBarBackButtonHidden 隐藏，右滑返回由
-                // ChatInteractivePopEnabler 接管。
+                // [T-avatar-nav] 返回键在 AIChatView 里 navigationBarBackButtonHidden 隐藏，
+                // 右滑返回由 ChatInteractivePopEnabler 接管。
+                // [T-avatar-bigface] 动态头像不在导航栏：改为会话页内容顶部居中的大头像
+                // （ChatBigFaceHeader，挂在 topBanners 顶上）。
                 // [T-navbar-model-leading] 左上角（原返回键位置）= 模型 / 思考强度控件。
                 ToolbarItem(placement: .topBarLeading) { leading() }
-                ToolbarItem(placement: .principal) { ChatNavAvatar() }
                 if showsTrailing {
                     if trailingCollapsed {
                         ChatCollapsedTrailingItem(content: trailing)

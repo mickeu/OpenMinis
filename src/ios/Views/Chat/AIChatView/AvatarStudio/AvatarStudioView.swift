@@ -160,6 +160,7 @@ struct AvatarOwnClipMovie: Transferable {
 // MARK: - 界面
 
 struct AvatarStudioView: View {
+    @AppStorage("minis.avatar.headerSize") private var headerSize: Double = ChatAvatarSize.extraLarge.rawValue
     @State private var files: [AvatarOwnClipSlot: URL] = [:]
     @State private var errorMessage: String?
     @State private var importing = false
@@ -171,6 +172,19 @@ struct AvatarStudioView: View {
 
     var body: some View {
         Form {
+            Section {
+                Picker(AppLocalized("Avatar size"), selection: $headerSize) {
+                    ForEach(ChatAvatarSize.allCases) { size in
+                        Text(size.label).tag(size.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text(AppLocalized("Avatar size"))
+            } footer: {
+                Text(AppLocalized("How big the face is at the top of the chat."))
+            }
+
             Section {
                 ForEach(AvatarOwnClipSlot.allCases) { slot in
                     row(slot)

@@ -78,6 +78,8 @@ extension AIChatView {
     @ViewBuilder
     var topBanners: some View {
         VStack(spacing: 0) {
+            // [T-avatar-bigface] 大头像贴在导航栏下方、内容区顶部居中（不带名字）。
+            ChatBigFaceHeader()
             if let sid = vm.sessionId {
                 ScheduledTaskBanner(sessionId: sid)
             }

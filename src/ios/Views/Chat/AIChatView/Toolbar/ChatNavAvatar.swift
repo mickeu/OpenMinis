@@ -22,6 +22,8 @@ import SwiftUI
 import UIKit
 
 struct ChatNavAvatar: View {
+    /// 直径（pt）：会话页顶部大头像 44–76（默认 76，见 ChatBigFaceHeader）。
+    var size: CGFloat = 32
     @EnvironmentObject private var vm: AIChatViewModel
     @ObservedObject private var asks = UserAskCenter.shared
     @State private var icon: String = SoulMetadata.default.icon
@@ -31,10 +33,6 @@ struct ChatNavAvatar: View {
     @State private var moodImage: UIImage?
     @State private var motionURL: URL?
     @State private var happyUntil = Date.distantPast
-
-    /// nanoMuse / Muse 同款：32pt 圆形（`NanoMuseHeader.swift:243` 的 NanoMuseFaceView(size: 32)），
-    /// 底下垫一层圆形底盘，内容 `clipShape(Circle())`（`NanoMuseFaces.swift:443/450`）。
-    private static let avatarSize: CGFloat = 32
 
     /// nanoMuse 的 `NanoMuseTones.disc`（浅 #F1EFEB；暗色用深灰）。
     private static let discColor: Color = {
@@ -70,18 +68,18 @@ struct ChatNavAvatar: View {
                             .scaledToFit()
                             .id("mood-" + mood.rawValue)
                     } else {
-                        SoulIconView(icon: icon, size: 28, cornerRadius: 14)
+                        SoulIconView(icon: icon, size: size * 0.875, cornerRadius: size / 2)
                             .id("icon-" + icon)
                     }
                 }
-                .frame(width: Self.avatarSize, height: Self.avatarSize)
+                .frame(width: size, height: size)
                 .clipShape(Circle())
                 .transition(.asymmetric(
                     insertion: .scale(scale: 1.18).combined(with: .opacity),
                     removal: .opacity
                 ))
             }
-            .frame(width: Self.avatarSize, height: Self.avatarSize)
+            .frame(width: size, height: size)
             .scaleEffect(appeared ? stillScale : 0.55)
             .rotationEffect(.degrees(stillTilt))
             .offset(y: stillBob)
