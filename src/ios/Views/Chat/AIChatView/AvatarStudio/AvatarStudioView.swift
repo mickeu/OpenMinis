@@ -263,6 +263,10 @@ struct AvatarStudioView: View {
                 guard !importing, let url = urls.first else { return }
                 Task { await importFile(url, slot: slot) }
             case .failure(let error):
+                fileSlot = nil
+                // 用户在「文件」选择器点取消也会走 .failure(NSUserCancelledError)：不算错误。
+                let ns = error as NSError
+                if ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError { return }
                 errorMessage = error.localizedDescription
             }
         }

@@ -107,6 +107,16 @@ struct SoulSettingsView: View {
                 reload()
             }
         }
+        // 别处写了 SOUL.md（自动换装会更新 icon）：没在编辑就整页刷新；正在编辑只同步 icon，
+        // 不把用户未保存的 name/body 冲掉，也不让保存时把新 icon 盖回旧值。
+        .onReceive(NotificationCenter.default.publisher(for: .soulMdChanged)) { _ in
+            if isDirty {
+                let fresh = SoulStore.cachedMetadata.icon
+                if icon != fresh { icon = fresh }
+            } else {
+                reload()
+            }
+        }
         // Using .alert (not .confirmationDialog) so the dialog stays
         // centered on iPad / Mac. confirmationDialog without a source
         // rect renders as a popover anchored to the screen's top edge
