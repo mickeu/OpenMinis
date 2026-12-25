@@ -37,29 +37,9 @@ extension ContentView {
                 .opacity(0)
                 .accessibilityHidden(true)
         }
-        // [T-ios-migration-timer-toolbar-uaf-crash / T-ios-migration-timer-sessionlist-uaf-crash]
-        // Own the migration-subtitle refresh driver here, on the stable sidebar list
-        // body, instead of on the churny toolbar principal item (see `titleLabel`).
-        // This Group has identity-stable lifetime across the sidebar's life — the
-        // inner if/else only swaps which List renders, the wrapper itself is never
-        // torn down — so the driver isn't rebuilt when the list content changes.
-        //
-        // The driver is a `.task` async loop, NOT a `Timer.publish().autoconnect()`
-        // subscribed via `.onReceive`. The earlier `.onReceive(migrationProgressTimer)`
-        // form still crashed (build 1.10(1)): a process-lived publisher's sink is a
-        // SwiftUI attribute that AttributeGraph re-creates on every `body` transaction,
-        // and a 5s tick delivered while that attribute is being torn down/rebuilt
-        // releases the dangling sink closure → use-after-free (KERN_PROTECTION_FAILURE
-        // in _AppearanceActionModifier.MergedCallbacks.updateValue → swift_release_dealloc).
-        // The `.task` loop has no graph-bound publisher: SwiftUI owns the Task's
-        // lifetime by view identity and cancels it deterministically on teardown, so
-        // there is no sink to release mid-transaction. The loop also parks while the
-        // app is backgrounded (the crash reproduced with the app in the background).
-        // refreshMigrationSubtitle is idempotent (Task{@MainActor} + diff-before-assign).
         // [T-ios-soul-name-sidebar-stale] Refresh the sidebar title from SOUL.md.
         // Moved here off the churny toolbar `titleLabel` Text (which rebuilds on
-        // every canOpenSync/soulName/migrationSubtitle/isSelecting change) for the
-        // same reason as the migration timer above: this Group's identity is stable
+        // every soulName/isSelecting change): this Group's identity is stable
         // across the sidebar's life, so the sink is never torn down mid-transaction
         // and can't drop a .soulMdChanged notification arriving during reconstruction.
         .onReceive(NotificationCenter.default.publisher(for: .soulMdChanged)) { _ in

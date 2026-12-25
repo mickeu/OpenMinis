@@ -1136,7 +1136,13 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// Currently highlighted index in the slash menu (-1 = none selected).
     @Published var slashMenuSelectedIndex = -1
     /// Whether a compaction is in progress.
-    @Published var isCompacting = false
+    @Published var isCompacting = false {
+        didSet {
+            if oldValue && !isCompacting {
+                drainPendingReloadIfIdle()
+            }
+        }
+    }
     /// When true, shows a prompt asking user to compact before sending.
     @Published var showCompactBeforeSendPrompt = false
     /// [T-chat-auto-compact-opt-in] Global (cross-session) opt-in: when the

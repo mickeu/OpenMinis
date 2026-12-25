@@ -80,14 +80,12 @@ extension ContentView {
                 // SOUL name grey, which read as a styling bug rather than the
                 // intended "no sync detail to open" state.
                 // [T-ios-soul-name-sidebar-stale] The `.onReceive(soulMdChanged)`
-                // that refreshes `soulName` used to live HERE. It was moved to the
-                // stable `sessionList(useNavigationLinks:)` body for the SAME reason
-                // the migration timer was (see the T-ios-migration-timer note below):
-                // this toolbar principal item rebuilds on every canOpenSync /
-                // soulName / migrationSubtitle / isSelecting change, so a sink
+                // that refreshes `soulName` lives on the stable
+                // `sessionList(useNavigationLinks:)` body: this toolbar principal
+                // item rebuilds on every soulName / isSelecting change, so a sink
                 // attached here gets torn down and re-created constantly and can
                 // drop a .soulMdChanged notification that arrives during the gap.
-                // This Text now only READS `soulName`.
+                // This Text only READS `soulName`.
                 let titleLabel = Text(soulName)
                     .font(.system(size: 18.5, weight: .semibold))
                     .foregroundStyle(.primary)
@@ -97,18 +95,6 @@ extension ContentView {
                     // under the buttons. One line, shrink a little, then ellipse.
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
-                // [T-ios-migration-timer-toolbar-uaf-crash] The migration-subtitle
-                // refresh driver used to live HERE, on this `titleLabel` Text inside
-                // the churny toolbar principal item. That item rebuilds whenever
-                // canOpenSync / soulName / migrationSubtitle / isSelecting change, so
-                // AttributeGraph repeatedly tore down the driver's sink — a
-                // use-after-free release in the setBody transaction (EXC_BAD_ACCESS,
-                // build 309). The driver now lives on the stable
-                // `sessionList(useNavigationLinks:)` body (identity-stable across the
-                // sidebar lifetime) as a `.task` async loop, not a Combine timer sink
-                // (T-ios-migration-timer-sessionlist-uaf-crash);
-                // this Text only READS the `migrationSubtitle` @State.
-
                 // [T-ios-ipad-sidebar-title-offcentre] Claim the width the bar
                 // will give us and centre inside it, instead of letting the
                 // item collapse to the title's intrinsic size. On iPad mini

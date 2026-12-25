@@ -51,8 +51,6 @@ check("pills inside the centred block", {
     return toolbar[r.upperBound...].prefix(1200).contains("NetworkStatusBadges()")
 }())
 check("sync indicator no longer a zero-width overlay", !toolbar.contains(".offset(x: -27)"))
-check("sync indicator laid out beside the name",
-      toolbar.contains("titleSyncIndicator(for: migrationSubtitle)\n                                    titleLabel"))
 check("centring is a Layout", centre.contains("private struct BarCentreLayout: Layout"))
 // The size must not depend on the measured offset, or the bar never settles.
 if let a = centre.range(of: "func sizeThatFits("), let b = centre.range(of: "func placeSubviews(", range: a.upperBound..<centre.endIndex) {
