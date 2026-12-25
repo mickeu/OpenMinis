@@ -32,31 +32,59 @@ struct ChatNavAvatar: View {
     @State private var motionURL: URL?
     @State private var happyUntil = Date.distantPast
 
+    /// nanoMuse / Muse 同款：32pt 圆形（`NanoMuseHeader.swift:243` 的 NanoMuseFaceView(size: 32)），
+    /// 底下垫一层圆形底盘，内容 `clipShape(Circle())`（`NanoMuseFaces.swift:443/450`）。
+    private static let avatarSize: CGFloat = 32
+
+    /// nanoMuse 的 `NanoMuseTones.disc`（浅 #F1EFEB；暗色用深灰）。
+    private static let discColor: Color = {
+        #if canImport(UIKit)
+        return Color(uiColor: UIColor { tc in
+            tc.userInterfaceStyle == .dark
+                ? UIColor(white: 0.22, alpha: 1)
+                : UIColor(red: 0.945, green: 0.937, blue: 0.922, alpha: 1)
+        })
+        #else
+        return Color(red: 0.945, green: 0.937, blue: 0.922)
+        #endif
+    }()
+
     private let tick = Timer.publish(every: 300, on: .main, in: .common).autoconnect()
     private let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
+    /// 减弱动态效果：静图的呼吸/摆动全停（视频 clip 自己带动作）。
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var breath = false
+
     var body: some View {
         Button(action: renameTapped) {
-            Group {
-                if let motionURL {
-                    AvatarMotionView(url: motionURL)
-                        .id("motion-" + mood.rawValue)
-                } else if let moodImage {
-                    Image(uiImage: moodImage)
-                        .resizable()
-                        .scaledToFit()
-                        .id("mood-" + mood.rawValue)
-                } else {
-                    SoulIconView(icon: icon, size: 28, cornerRadius: 7)
-                        .id("icon-" + icon)
+            ZStack {
+                Circle().fill(Self.discColor)
+                Group {
+                    if let motionURL {
+                        AvatarMotionView(url: motionURL)
+                            .id("motion-" + mood.rawValue)
+                    } else if let moodImage {
+                        Image(uiImage: moodImage)
+                            .resizable()
+                            .scaledToFit()
+                            .id("mood-" + mood.rawValue)
+                    } else {
+                        SoulIconView(icon: icon, size: 28, cornerRadius: 14)
+                            .id("icon-" + icon)
+                    }
                 }
+                .frame(width: Self.avatarSize, height: Self.avatarSize)
+                .clipShape(Circle())
+                .transition(.asymmetric(
+                    insertion: .scale(scale: 1.18).combined(with: .opacity),
+                    removal: .opacity
+                ))
             }
-            .transition(.asymmetric(
-                insertion: .scale(scale: 1.18).combined(with: .opacity),
-                removal: .opacity
-            ))
-            .frame(width: 34, height: 34)
-            .scaleEffect(appeared ? 1 : 0.6)
+            .frame(width: Self.avatarSize, height: Self.avatarSize)
+            .scaleEffect(appeared ? stillScale : 0.55)
+            .rotationEffect(.degrees(stillTilt))
+            .offset(y: stillBob)
             .opacity(appeared ? 1 : 0)
         }
         .buttonStyle(.plain)
@@ -65,6 +93,9 @@ struct ChatNavAvatar: View {
             reload()
             refreshMood(animated: false)
             withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { appeared = true }
+            if !reduceMotion {
+                withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { breath = true }
+            }
             AvatarAutoLook.shared.checkIfNeeded()
         }
         .onReceive(NotificationCenter.default.publisher(for: .soulMdChanged)) { _ in
@@ -122,6 +153,19 @@ struct ChatNavAvatar: View {
             apply()
         }
     }
+
+    /// nanoMuse 的静图呼吸（`NanoMuseFaces.swift:470-495` 的 animatesStill）：
+    /// 有视频 clip 时交给视频；静图才做整体缩放/上下/倾斜。Reduce Motion 全部停。
+    private var stillAnimates: Bool { motionURL == nil && !reduceMotion }
+    private var stillScale: CGFloat {
+        guard stillAnimates else { return 1 }
+        switch mood {
+        case .working: return breath ? 1.045 : 0.985
+        default: return breath ? 1.02 : 1.0
+        }
+    }
+    private var stillBob: CGFloat { stillAnimates && mood == .working ? (breath ? -1.5 : 1.5) : 0 }
+    private var stillTilt: Double { stillAnimates && mood == .waiting ? (breath ? 6 : -6) : 0 }
 
     private func reload() {
         let meta = SoulStore.cachedMetadata
