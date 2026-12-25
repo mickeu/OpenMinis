@@ -149,6 +149,7 @@ struct BackupRestoreView: View {
         .onChange(of: isVisible) { visible in
             if visible { remotes = RcloneRemoteStore.remotes }
         }
+        .onDisappear { endPickAssertion() }
     }
 
     // MARK: - Sections
@@ -675,9 +676,17 @@ struct BackupRestoreView: View {
     }
 
     /// Holds a background-task assertion for the lifetime of the file picker.
+    /// The label says "picker" so the grant is recognisable in diagnostics.
     private func beginPickAssertion() {
         endPickAssertion()
-        pickAssertionID = AppLifecycle.beginBackgroundTask(withName: "restore-file-picker") {}
+        var task = BackgroundTaskIdentifier.invalid
+        task = AppLifecycle.beginBackgroundTask(withName: "restore-file-picker") {
+            // Expiry: the system terminates an app that does not end its task
+            // inside the handler, so end it here and drop the state.
+            AppLifecycle.endBackgroundTask(task)
+            if self.pickAssertionID == task { self.pickAssertionID = nil }
+        }
+        pickAssertionID = task
     }
 
     private func endPickAssertion() {
