@@ -144,8 +144,11 @@ enum AvatarOwnClipStore {
         do {
             try fm.moveItem(at: tmp, to: dst)
         } catch {
-            if hadOld { try? fm.moveItem(at: backup, to: dst) }
+            // 还原旧片；还原成功就把 .bak 清掉（失败则留着 .bak 供手动找回）
+            var restored = !hadOld
+            if hadOld, (try? fm.moveItem(at: backup, to: dst)) != nil { restored = true }
             try? fm.removeItem(at: tmp)
+            if restored { try? fm.removeItem(at: backup) }
             throw error
         }
         if hadOld { try? fm.removeItem(at: backup) }
