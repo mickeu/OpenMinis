@@ -50,7 +50,8 @@ struct ChatNavAvatar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var breath = false
 
-    var body: some View {
+    /// 视觉层：玻璃底 + 视频/静图/图标三种内容。
+    private var avatarVisual: some View {
         ZStack {
                 // 全局液态玻璃：仓库统一的 floatingGlass（iOS 26 glassEffect，<26 thinMaterial）。
                 Color.clear
@@ -82,6 +83,11 @@ struct ChatNavAvatar: View {
             .rotationEffect(.degrees(stillTilt))
             .offset(y: stillBob)
             .opacity(appeared ? 1 : 0)
+    }
+
+    /// 交互层：点击、无障碍、工作室 sheet。
+    private var avatarWithGestures: some View {
+        avatarVisual
         .contentShape(Circle())
         .onTapGesture {
             if let onTap { onTap() } else { showStudio = true }
@@ -90,6 +96,10 @@ struct ChatNavAvatar: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(AppLocalized("Avatar Studio"))
         .sheet(isPresented: $showStudio) { studioSheet }
+    }
+
+    var body: some View {
+        avatarWithGestures
         .onAppear {
             reload()
             refreshMood(animated: false)
