@@ -27,13 +27,6 @@ func between(_ s: String, _ a: String, _ b: String) -> String? {
     guard let r0 = s.range(of: a), let r1 = s.range(of: b, range: r0.upperBound..<s.endIndex) else { return nil }
     return String(s[r0.upperBound..<r1.lowerBound])
 }
-func run(_ args: [String]) -> (Int32, String) {
-    let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/env"); p.arguments = args
-    let pipe = Pipe(); p.standardOutput = pipe; p.standardError = pipe
-    do { try p.run() } catch { return (-1, "\(error)") }
-    let d = pipe.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
-    return (p.terminationStatus, String(decoding: d, as: UTF8.self))
-}
 
 let titleSrc = source("Views/Chat/AIChatView/AIChatView+NavigationTitle.swift")
 
@@ -77,6 +70,5 @@ check("inserted rows are found by index, not by search",
       snap.contains("if let idx = itemToIndex[item] {") && !snap.contains("newItems.firstIndex(of: item)"))
 check("footers are invalidated in one pass", snap.contains("invalidateFooterHeightCaches(messageIds: footerDirtyMessageIds)"))
 
-try? FileManager.default.removeItem(at: dir)
 print(failures == 0 ? "\n✅ ALL PASSED" : "\n❌ \(failures) FAILED")
 exit(failures == 0 ? 0 : 1)
