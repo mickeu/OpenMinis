@@ -282,7 +282,12 @@ struct AvatarStudioView: View {
         for slot in AvatarOwnClipSlot.allCases {
             if let url = AvatarOwnClipStore.fileURL(slot) { map[slot] = url }
         }
-        if map != files { files = map }
+        if map != files {
+            files = map
+            // 槽位状态变了（例如用户用「文件」App 从外面删了 motion/own.mp4）：
+            // 也通知一下，让聊天页头像立刻重算 URL，不留着失效的旧播放器。
+            NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
+        }
     }
 
     private func chooseFromPhotos(_ slot: AvatarOwnClipSlot) {
