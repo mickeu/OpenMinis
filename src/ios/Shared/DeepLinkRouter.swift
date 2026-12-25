@@ -425,11 +425,21 @@ final class IncomingURLRouter {
     private init() {}
 
     func receive(_ url: URL, from source: IncomingURLSource) {
+        let url = Self.normalizeIncomingScheme(url)
         let locked = SessionLockStore.shared.appIsLocked
         let decision = gate.receive(url, from: source,
                                     now: ProcessInfo.processInfo.systemUptime, locked: locked)
         deepLinkLog.info("[IncomingURL] \(decision) source=\(source) url=\(url.absoluteString)")
         if decision == .handle { dispatch(url) }
+    }
+
+    /// 自签版在 Info.plist 注册 `minisss`（`minis` 被 TF/商店版占着，系统会跳错版）。
+    /// 进门前把 `minisss` 换回 `minis`，下游路由与解析一律照旧。
+    static func normalizeIncomingScheme(_ url: URL) -> URL {
+        guard url.scheme == "minisss",
+              var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        comps.scheme = "minis"
+        return comps.url ?? url
     }
 
     /// Call whenever the app-lock state changes; handles what was parked once

@@ -178,7 +178,8 @@
 			<string>Minis Share</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>minis</string>
+				<!-- 自签沿用 com.openminis.jit 与 TF/商店版并存：minis 归 TF 版，自签用 minisss，进门由 IncomingURLRouter 换回 minis -->
+				<string>minisss</string>
 			</array>
 		</dict>
 		<dict>
