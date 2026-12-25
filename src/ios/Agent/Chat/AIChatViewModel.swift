@@ -384,8 +384,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 return
             }
             ChatScrollActivity.runWhenStill("chat.externalReload.\(sid)") { [weak self] in
-                guard let self, self.sessionId == sid, Self.activeSessionId == sid,
-                      !self.isProcessing, !self.isCompacting else { return }
+                guard let self, self.sessionId == sid, Self.activeSessionId == sid else { return }
+                if self.isProcessing || self.isCompacting {
+                    self.pendingReloadOnIdle = true
+                    return
+                }
                 Task { @MainActor in
                     await self.reloadMessagesFromDB(reason: "sessionListDidChange")
                 }
@@ -1276,7 +1279,24 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// reply is based on it but its bubble vanishes). Reload calls skip+rearm
     /// while this is true, and the canResume didSet does not replay the
     /// deferred reload; the next safe idle drains it. [T-ios-retry-usermsg-vanish]
-    var isTruncatingForRetry = false
+    var isTruncatingForRetry = false {
+        didSet {
+            if oldValue && !isTruncatingForRetry {
+                drainPendingReloadIfIdle()
+            }
+        }
+    }
+
+    /// Replays a reload that was deferred while the model was busy or truncating.
+    func drainPendingReloadIfIdle(reason: String = "deferredReload") {
+        guard pendingReloadOnIdle, !isProcessing, !isCompacting, !isTruncatingForRetry,
+              let sid = sessionId, Self.activeSessionId == sid else { return }
+        pendingReloadOnIdle = false
+        logger.info("[ReloadTrace] DRAIN reason=\(reason) sid=\(sid.prefix(8)) — replaying deferred reload")
+        Task { @MainActor [weak self] in
+            await self?.reloadMessagesFromDB(reason: reason)
+        }
+    }
 
     // MARK: - Browser
     /// `var`, not `let`: a helper (child) vm adopts its PARENT's pool so both
