@@ -19,7 +19,7 @@ enum TemporaryFilesCleanup {
     /// Top-level names in the app's `tmp/` that are never removed:
     /// `ishsock*` are the shell's AF_UNIX sockets (ISHKernel
     /// setUpUnixSocketPrefix), deleting one breaks a guest server listening
-    /// on it; `skill-zip` is SkillZipPackager's cache, reused by sync.
+    /// on it; `skill-zip` is the legacy skill-zip cache directory.
     static func isProtected(_ name: String) -> Bool {
         name.hasPrefix("ishsock") || name == "skill-zip"
     }

@@ -793,11 +793,8 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
     /// Import a skill from iCloud sync using the remote's exact ID and metadata.
     /// Unlike `importSkill`, this preserves the remote `skillId` (no re-slugify)
     /// and does NOT mark dirty (to avoid sync ping-pong).
-    /// Returns `true` if the remote skill was applied, `false` if it was
-    /// skipped because the local copy is newer (LWW). Callers that also
-    /// process a bundled-file ZIP (importSkillFromSyncWithAsset) MUST honour
-    /// a `false` return and abort the ZIP unpack/prune — otherwise the prune
-    /// step would still delete local bundled files against a stale record.
+    /// Returns `true` if the skill was applied, `false` if it was skipped
+    /// because the local copy is newer (LWW).
     ///
     /// `fallbackName` is a name the CALLER already knows from its own metadata,
     /// used only when parsing `content` fails to produce one. Backup restore
@@ -1057,9 +1054,7 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             ensureFakefsMetadata(for: linuxPath, isDirectory: false)
         }
 
-        // Re-mark dirty after all bundled files are written so the sync cycle
-        // picks up the complete skill (SKILL.md + scripts/assets).
-        // The stability check (isSkillStable) ensures sync waits until writes settle.
+        // Bundled files were written alongside SKILL.md (scripts/assets).
         let hasBundledFiles = entries.contains { !$0.isDirectory && $0.name != "SKILL.md" && !$0.name.hasPrefix(".") }
         if hasBundledFiles {
             if let idx = skills.firstIndex(where: { $0.id == skill.id }) {
@@ -1185,8 +1180,7 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
     /// `dbInsertSkill`'s `ON CONFLICT` preserves `use_count`. Returns true if a
     /// new orphan was ingested.
     ///
-    /// Shared by the launch reconcile (`discoverNewSkillsOnDisk`) and the
-    /// `SyncDirtyScanner` backstop (skills that appear on disk mid-session).
+    /// Shared by the launch reconcile (`discoverNewSkillsOnDisk`).
     @discardableResult
     func reconcileOrphanSkill(id: String) -> Bool {
         // Idempotent: never duplicate an already-loaded skill.

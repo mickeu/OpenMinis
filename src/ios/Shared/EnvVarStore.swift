@@ -234,15 +234,6 @@ final class EnvVarStore: ObservableObject {
         // place that has to drop the cache — a newly added secret is then
         // masked from the very next tool output.
         EnvVarRedactor.invalidateCache()
-        // v2 sync uses per-variable EnvVarItem records. Per-key markDirty
-        // is issued by the call sites that actually mutate a specific
-        // entry (add / update / delete / updateNote). Bulk re-emit when
-        // we don't know which key changed (e.g. file rewritten via
-        // SyncDirtyScanner) is handled by markAllEntriesDirty.
-        //
-        // Legacy EnvVar (whole-file) markDirty is no longer issued —
-        // SyncedEnvVars builder returns nil, so any leftover dirty rows
-        // get drained as no-ops.
     }
 
     // MARK: - Keychain (values)
