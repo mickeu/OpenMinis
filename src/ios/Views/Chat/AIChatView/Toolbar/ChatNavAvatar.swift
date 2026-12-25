@@ -166,16 +166,14 @@ struct ChatNavAvatar: View {
         }
     }
 
-    /// 某个 mood 该放什么：自己上传的 clip → 自动换装产物 → App 内置那一套 → soul.icon。
-    /// 视频和姿态图二选一，有视频就只放视频。
+    /// 某个 mood 该放什么：自己上传的 clip → 自动换装产物（视频 → 姿态图）→
+    /// App 内置那一套（减弱动态效果时只放静图）→ soul.icon。有视频就只放视频。
     private func media(for mood: AvatarMood) -> (video: URL?, image: UIImage?) {
-        let video = AvatarAutoLook.motionVideo(mood) ?? AvatarAutoLook.bundledMotionVideo(mood)
-        if video != nil { return (video, nil) }
-        if mood != .idle {
-            return (nil, AvatarAutoLook.moodImage(mood) ?? AvatarAutoLook.bundledMoodImage(mood))
-        }
-        // idle：soul.icon 没设过（空）时用内置的 idle 图；设过就交给 SoulIconView(soul.icon)。
-        return (nil, icon.isEmpty ? AvatarAutoLook.bundledMoodImage(.idle) : nil)
+        if let video = AvatarAutoLook.motionVideo(mood) { return (video, nil) }
+        if let image = AvatarAutoLook.moodImage(mood) { return (nil, image) }
+        if !reduceMotion, let bundled = AvatarAutoLook.bundledMotionVideo(mood) { return (bundled, nil) }
+        if let bundled = AvatarAutoLook.bundledMoodImage(mood) { return (nil, bundled) }
+        return (nil, nil)
     }
 
     /// 文件戳（mtime + size）：内容被替换（同路径重写）时它变，视图 id 跟着变。
