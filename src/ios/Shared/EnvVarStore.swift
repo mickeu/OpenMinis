@@ -71,17 +71,6 @@ struct EnvVarStateBook: Codable, Equatable {
         return record
     }
 
-    /// A state that arrived from another device. A record without the field
-    /// or its clock changes nothing - a missing value is not "enable". The
-    /// strictly newer clock wins; a tie keeps the local state.
-    @discardableResult
-    mutating func applyRemote(id: String, key: String, enabled: Bool?, updatedAt: Date?) -> Bool {
-        guard let enabled, let updatedAt else { return false }
-        if let local = records[id], local.updatedAt >= updatedAt { return false }
-        records[id] = Record(enabled: enabled, updatedAt: updatedAt, key: key)
-        return true
-    }
-
     /// The variable itself was deleted.
     mutating func remove(_ id: String) { records[id] = nil }
 
@@ -181,8 +170,6 @@ final class EnvVarStore: ObservableObject {
         }
         // The cleanup reads a UserDefaults flag and re-marks every entry
         // dirty: meaningless (and a cloud delete) on an unread list.
-        if open { scheduleLegacyRecordCleanupIfNeeded() }
-        else { ProtectedDataGate.whenAvailable("environment variables cleanup") { [weak self] in self?.scheduleLegacyRecordCleanupIfNeeded() } }
     }
 
     /// [FIX-261019-19] Protected data opened: read both files again.
@@ -208,42 +195,6 @@ final class EnvVarStore: ObservableObject {
         logger.info("[EnvVarStore] read \(entries.count) variable(s) after the unlock")
     }
 
-    // MARK: - Legacy whole-file record cleanup
-
-    private static let legacyCleanupKey = "cloudSync.envVar.legacyV2RecordDeleted"
-
-    /// One-time job that removes the old EnvVarV2 whole-file record
-    /// from this device's cloud zone after the first per-variable
-    /// EnvVarItem push round. Without this, the legacy record stays
-    /// on iCloud forever, taking storage and confusing other devices'
-    /// inbound merger.
-    ///
-    /// Sequencing:
-    ///   1. Re-mark every local entry dirty as EnvVarItem (idempotent —
-    ///      no-op if cloud already has them).
-    ///   2. Queue an op=delete dirty row for EnvVarV2 (recordId
-    ///      "env-vars"). SyncCore.sendNow drains the EnvVarItem
-    ///      upserts in the same batch as the EnvVarV2 delete; CloudKit
-    ///      orders the upserts before the delete by record id, so the
-    ///      new schema is in cloud before the old record disappears.
-    ///   3. Persist `legacyCleanupKey = true` so subsequent launches
-    ///      skip this work.
-    private func scheduleLegacyRecordCleanupIfNeeded() {
-        guard !UserDefaults.standard.bool(forKey: Self.legacyCleanupKey) else { return }
-        // Defer past actor init to avoid touching ChatStore before its
-        // SyncCore wiring has completed (ChatStore actor is also being
-        // brought up around the same time on app launch).
-        Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 5_000_000_000) // 5s
-            guard let self else { return }
-            await MainActor.run {
-                self.markAllEntriesDirty()
-                UserDefaults.standard.set(true, forKey: Self.legacyCleanupKey)
-                logger.info("[EnvVarStore] legacy EnvVarV2 cleanup scheduled (\(self.entries.count) entries re-emitted as EnvVarItem)")
-            }
-        }
-    }
-
     // MARK: - Persistence (key list)
 
     private static func loadEntries(from url: URL) -> [EnvVarEntry] {
@@ -259,11 +210,10 @@ final class EnvVarStore: ObservableObject {
         guard !waitingForProtectedData else { return }
         entries = Self.loadEntries(from: fileURL)
         stateBook = Self.loadStateBook()
-        // [T-envvar-redactor-reload-invalidate] The iCloud whole-file merger
-        // (CloudSyncEngine.mergeEnvVars) rewrites env-vars.json directly and
-        // then calls this. When the new key's value already arrived via iCloud
-        // Keychain, importEnvVarSecrets skips saveValue, so nothing else drops
-        // the redactor cache and the new secret would stay unmasked.
+        // [T-envvar-redactor-reload-invalidate] Callers that rewrite
+        // env-vars.json directly call this. When a value is already stored,
+        // importEnvVarSecrets skips saveValue, so nothing else drops the
+        // redactor cache and the new secret would stay unmasked.
         EnvVarRedactor.invalidateCache()
     }
 
@@ -293,28 +243,6 @@ final class EnvVarStore: ObservableObject {
         // Legacy EnvVar (whole-file) markDirty is no longer issued —
         // SyncedEnvVars builder returns nil, so any leftover dirty rows
         // get drained as no-ops.
-    }
-
-    /// Mark a single variable's per-key sync record as dirty. Caller
-    /// passes the entry's UUID (EnvVarEntry.id), which is also the
-    /// EnvVarItem record's recordName.
-    fileprivate func markEntryDirty(entryId: String, operation: String = "upsert") {
-    }
-
-    /// [T-envvar-disable] Queue the variable's EnvVarStateItem record.
-    fileprivate func markStateDirty(entryId: String, operation: String = "upsert") {
-    }
-
-    /// Re-emit per-key markDirty for every current entry. Used by
-    /// markAllLocalForReupload and any post-restore path that doesn't
-    /// know which keys changed.
-    func markAllEntriesDirty() {
-        for entry in entries {
-            markEntryDirty(entryId: entry.id, operation: "upsert")
-            if stateBook.record(entry.id) != nil {
-                markStateDirty(entryId: entry.id, operation: "upsert")
-            }
-        }
     }
 
     // MARK: - Keychain (values)
@@ -443,12 +371,12 @@ final class EnvVarStore: ObservableObject {
         EnvVarRedactor.invalidateCache()
     }
 
-    /// Non-isolated read for use from CloudSyncEngine (background thread).
+    /// Non-isolated read for use off the main actor.
     nonisolated static func loadValueSync(forKey key: String) -> String? {
         loadValue(forKey: key)
     }
 
-    /// Non-isolated write for use from CloudSyncEngine (background thread).
+    /// Non-isolated write for use off the main actor.
     nonisolated static func saveValueSync(_ value: String, forKey key: String) {
         saveValue(value, forKey: key)
     }
@@ -577,14 +505,12 @@ final class EnvVarStore: ObservableObject {
         guard Self.saveValue(value, forKey: key) else { throw ShortcutSaveError.storageFailed }
         if let idx = entries.firstIndex(where: { $0.key == key }) {
             saveEntries()
-            markEntryDirty(entryId: entries[idx].id, operation: "upsert")
             logger.info("[ShortcutEnvVar] updated \(key) (\(bytes) bytes)")
             return (key, false)
         }
         let entry = EnvVarEntry(key: key, note: AppLocalized("Saved by the Shortcuts action “Save Environment Variable to Minis”."))
         entries.append(entry)
         saveEntries()
-        markEntryDirty(entryId: entry.id, operation: "upsert")
         logger.info("[ShortcutEnvVar] created \(key) (\(bytes) bytes)")
         return (key, true)
     }
@@ -598,7 +524,6 @@ final class EnvVarStore: ObservableObject {
         }
         guard case .done(let id) = addCore(key: key, value: value, note: note) else { return }
         saveEntries()
-        markEntryDirty(entryId: id, operation: "upsert")
     }
 
     /// The outcome of `addCore` / `updateCore`.
@@ -633,7 +558,6 @@ final class EnvVarStore: ObservableObject {
     func update(id: String, key: String, value: String, note: String? = nil) {
         guard case .done = updateCore(id: id, key: key, value: value, note: note) else { return }
         saveEntries()
-        markEntryDirty(entryId: id, operation: "upsert")
     }
 
     /// `update` without saving the list or queueing sync (importBatch does
@@ -741,7 +665,6 @@ final class EnvVarStore: ObservableObject {
         }
         guard !changed.isEmpty else { return results }
         saveEntries()   // one manifest write + one redactor cache drop
-        for id in changed { markEntryDirty(entryId: id, operation: "upsert") }
         logger.info("[EnvVarStore] imported \(changed.count) of \(rows.count) variable(s)")
         return results
     }
@@ -754,7 +677,6 @@ final class EnvVarStore: ObservableObject {
         guard let idx = entries.firstIndex(where: { $0.id == id }) else { return }
         entries[idx].note = note
         saveEntries()
-        markEntryDirty(entryId: id, operation: "upsert")
     }
 
     func delete(id: String) {
@@ -766,13 +688,11 @@ final class EnvVarStore: ObservableObject {
         // Mark the entry's per-key record for cloud deletion. Peers will
         // hard-delete it via applyEnvVarItemDeletion. The recordId is the
         // entry UUID, not the key — same as upsert path.
-        markEntryDirty(entryId: id, operation: "delete")
         // [T-envvar-disable] The state goes with the variable, so a variable
         // created later under the same name starts enabled.
         if stateBook.record(id) != nil {
             stateBook.remove(id)
             saveStateBook()
-            markStateDirty(entryId: id, operation: "delete")
         }
         logger.info("Deleted env var: \(key)")
     }
@@ -792,27 +712,7 @@ final class EnvVarStore: ObservableObject {
         guard stateBook.isEnabled(id) != enabled else { return }
         stateBook.setEnabled(enabled, id: id, key: entry.key, now: Date())
         saveStateBook()
-        markStateDirty(entryId: id, operation: "upsert")
         logger.info("Env var \(entry.key) \(enabled ? "enabled" : "disabled")")
-    }
-
-    /// Apply an inbound EnvVarStateItem. The entry may not have arrived yet;
-    /// the state is kept for its id either way.
-    @discardableResult
-    func applyRemoteState(id: String, key: String, enabled: Bool?, updatedAt: Date?) -> Bool {
-        guard stateBook.applyRemote(id: id, key: key, enabled: enabled, updatedAt: updatedAt) else { return false }
-        saveStateBook()
-        logger.info("[EnvVarStore] applyRemoteState id=\(id.prefix(8)) key=\(key) enabled=\(enabled.map(String.init) ?? "nil")")
-        return true
-    }
-
-    /// A peer deleted the state record. Only meaningful together with the
-    /// variable itself; with the variable still here, the missing record is
-    /// not "enable", so the local state stays.
-    func applyRemoteStateDeletion(id: String) {
-        guard !entries.contains(where: { $0.id == id }), stateBook.record(id) != nil else { return }
-        stateBook.remove(id)
-        saveStateBook()
     }
 
     /// Names held by more than one entry (created on two devices before they
@@ -842,85 +742,6 @@ final class EnvVarStore: ObservableObject {
 
     func entry(id: String) -> EnvVarEntry? {
         entries.first(where: { $0.id == id })
-    }
-
-    // MARK: - Sync inbound (per-variable)
-
-    /// Apply an inbound EnvVarItem. Lookup by id; if a local entry with
-    /// the same id exists, LWW-by-updatedAt decides the winner. If no
-    /// local entry exists by id but another one with the same key
-    /// exists (created independently on two devices before they ever
-    /// synced), keep both — they have distinct UUIDs and the user can
-    /// reconcile manually.
-    ///
-    /// `value` is empty when the sender sent an empty/missing valueB64
-    /// (e.g. legacy build that didn't fill it). In that case we leave
-    /// the local Keychain value untouched rather than wiping it.
-    func applyRemoteItem(
-        id: String, key: String, value: String, note: String,
-        createdAt: Date, updatedAt: Date
-    ) {
-        if let idx = entries.firstIndex(where: { $0.id == id }) {
-            // Local entry exists — LWW by updatedAt. We don't track a
-            // per-entry updatedAt locally yet (the JSON file only has
-            // createdAt), so we accept any inbound update if the field
-            // values actually differ. This gives us last-writer-wins
-            // semantics relative to the inbound stream — both sides'
-            // mutations go through markEntryDirty and produce records
-            // with monotonic updatedAt = Date(), so the cloud serializes
-            // them and the receiver applies the latest one it sees.
-            let existing = entries[idx]
-            let keyChanged = existing.key != key
-            entries[idx].key = key
-            entries[idx].note = note
-            // Don't overwrite createdAt — keep the earliest timestamp
-            // we've ever seen for this id.
-            if existing.createdAt > createdAt { entries[idx].createdAt = createdAt }
-            if !value.isEmpty {
-                if keyChanged {
-                    Self.deleteValue(forKey: existing.key)
-                }
-                Self.saveValue(value, forKey: key)
-            } else if keyChanged {
-                // Key renamed but no value supplied — migrate the existing
-                // value under the new key so we don't strand it.
-                if let oldVal = Self.loadValue(forKey: existing.key) {
-                    Self.saveValue(oldVal, forKey: key)
-                    Self.deleteValue(forKey: existing.key)
-                }
-            }
-            saveEntries()
-            logger.info("[EnvVarStore] applyRemoteItem UPDATE id=\(id.prefix(8)) key=\(key)")
-        } else {
-            // New entry from a peer.
-            let entry = EnvVarEntry(id: id, key: key, createdAt: createdAt, note: note)
-            entries.append(entry)
-            if !value.isEmpty {
-                Self.saveValue(value, forKey: key)
-            }
-            saveEntries()
-            logger.info("[EnvVarStore] applyRemoteItem INSERT id=\(id.prefix(8)) key=\(key)")
-        }
-        _ = updatedAt  // reserved for a future per-entry updatedAt column
-    }
-
-    /// Hard-delete a per-variable entry locally without re-queueing the
-    /// delete back into the sync layer. Mirrors the SessionV2 inbound
-    /// delete pattern. Caller is the sync hydrator; the cloud already
-    /// holds the tombstone.
-    func applyRemoteDeletion(id: String) {
-        guard let idx = entries.firstIndex(where: { $0.id == id }) else { return }
-        let key = entries[idx].key
-        entries.remove(at: idx)
-        Self.deleteValue(forKey: key)
-        saveEntries()
-        // [T-envvar-disable] The variable is gone; so is its state (no
-        // re-queue: the peer that deleted it deletes the state record too).
-        if stateBook.record(id) != nil {
-            stateBook.remove(id)
-            saveStateBook()
-        }
-        logger.info("[EnvVarStore] applyRemoteDeletion id=\(id.prefix(8)) key=\(key)")
     }
 
     /// Returns all env vars as a dictionary for injection into shell execution.

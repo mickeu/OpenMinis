@@ -162,8 +162,7 @@ extension ChatStore {
             // Note: `remote_tombstoned_at` column still exists on the
             // table for legacy rows but is no longer consulted. Peer-side
             // SessionV2 deletes are now applied as hard deletes (the row
-            // and all its children leave SQLite outright) — see
-            // ChatStore.deleteSessionLocalOnly + TombstoneManager.
+            // and all its children leave SQLite outright).
         var stmt: OpaquePointer?
         var sessions: [ChatSession] = []
         // Count of unusable rows dropped this pass (NULL/empty primary key).

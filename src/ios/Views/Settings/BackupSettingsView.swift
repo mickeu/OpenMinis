@@ -133,8 +133,7 @@ struct BackupSettingsView: View {
         Form {
             deviceNameSection
             Section {
-                // Row styling mirrors the iCloud Sync category list
-                // (CloudSyncSettingsV2View): a 28pt rounded-square badge with a
+                // Row styling mirrors the category list: a 28pt rounded-square badge with a
                 // white glyph. Same kind of choice, so it should look the same
                 // rather than inventing a second visual language for it.
                 ForEach(BackupCategory.backupable, id: \.self) { category in

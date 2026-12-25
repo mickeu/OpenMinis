@@ -12,7 +12,6 @@ enum DeviceIdentity {
     /// outlives the ThisDeviceOnly keychain item across reinstalls).
     private static let previousIdKey = "deviceIdentity.previousId"
     /// An id that was replaced and still needs its cloud record retired.
-    /// Consumed once by SyncV2Bootstrap.
     private static let retiredIdKey = "deviceIdentity.retiredId"
     static func takeRetiredDeviceId() -> String? {
         let v = UserDefaults.standard.string(forKey: retiredIdKey)
@@ -29,7 +28,7 @@ enum DeviceIdentity {
     ///
     /// That empty id then flowed straight into
     /// `CKRecord.ID(recordName: DeviceIdentity.deviceId, …)` in
-    /// `CloudSyncEngine.queueDeviceRecord()`, which is the ONE CKRecord.ID
+    /// the sync record writer, which is the ONE CKRecord.ID
     /// construction site with neither a pre-check nor an ObjC try/catch. CloudKit
     /// raises NSInvalidArgumentException on an empty recordName, and an ObjC
     /// exception crossing Swift frames is uncatchable — it reaches objc_terminate
@@ -59,7 +58,7 @@ enum DeviceIdentity {
     /// rotated id points the engine at a brand-new, empty CKRecordZone. The
     /// device's real zone is orphaned, `queueDeviceRecord` registers a duplicate
     /// device, and every `$0.id != DeviceIdentity.deviceId` filter in
-    /// CloudSyncEngine starts treating this device's own records as a peer's.
+    /// the sync engine would treat this device's own records as a peer's.
     ///
     /// So: only mint-and-persist when the Keychain positively reports the item is
     /// absent. When it is merely unreadable, return an ephemeral id WITHOUT
@@ -100,7 +99,6 @@ enum DeviceIdentity {
             // fresh id — leaving the OLD SyncDeviceV2 record on every peer as a
             // permanent ghost (nothing ever deleted it). Remember ids in
             // UserDefaults, which survives what the keychain item does not, so
-            // SyncV2Bootstrap can tombstone + op=delete the previous one.
             let prev = UserDefaults.standard.string(forKey: previousIdKey)
             if let prev, prev != newId, !prev.hasPrefix("provisional-") {
                 UserDefaults.standard.set(prev, forKey: retiredIdKey)

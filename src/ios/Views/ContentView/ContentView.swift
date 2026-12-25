@@ -1149,7 +1149,7 @@ struct ContentView: View {
     var body: some View {
         contentBody
         .onReceive(NotificationCenter.default.publisher(for: .sessionListDidChange)) { _ in
-            // [T-ios-state-publish-offmain-crash] cloud-sync fetch fires off-main;
+            // [T-ios-state-publish-offmain-crash] the notification may fire off-main;
             // force the @State write onto the main thread.
             Task { @MainActor in
                 refreshSessionList()
@@ -1457,7 +1457,7 @@ struct ContentView: View {
                 heldWideLayout = nil
             }
             // [T-ios-scenephase-active-sigkill] Defer ALL .active work off the
-            // synchronous callback. Writing @Published (SyncCore.isAppInBackground)
+            // synchronous callback. Writing @Published (e.g. the background flag)
             // here triggers objectWillChange → SwiftUI view invalidation in the
             // same runloop tick as the foreground view-graph re-evaluation → SIGTRAP.
             if phase == .active {

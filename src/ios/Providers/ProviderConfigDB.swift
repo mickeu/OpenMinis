@@ -1076,8 +1076,8 @@ actor ProviderConfigDB {
         if let localTs, localTs >= updatedAt { return false }
 
         // [T-ios-hidden-models-restored] Overlay guard — mirror the V2 merge's
-        // userModifiedAt-aware conflict resolution (CloudSyncEngine
-        // mergeProviderConfig) that this V3 per-record path was missing.
+        // userModifiedAt-aware conflict resolution that this V3 per-record path
+        // was missing.
         //
         // The row-level updated_at LWW above is blind to WHO made the change:
         // bulkReplace stamps updated_at = userModifiedAt ?? now, so a peer

@@ -931,8 +931,7 @@ final class ProviderConfigStore: ObservableObject {
     ///
     /// [T-icloud-modelgroup-member-loss] When V3 is the authoritative store,
     /// reload from the SQLite DB (dumpProviderConfig — preserves group members
-    /// verbatim) instead of the V2 JSON. The legacy whole-file V2 sync path
-    /// (CloudSyncEngine) calls this after merging; routing it through the
+    /// verbatim) instead of the V2 JSON. Routing this through the
     /// member-truncating `load(from:)` is exactly what propagated group-member
     /// deletions. The JSON branch remains for pre-migration / kill-switched
     /// devices.
@@ -2345,11 +2344,9 @@ final class ProviderConfigStore: ObservableObject {
         save()
     }
 
-    /// Apply a merged config from iCloud sync without triggering a markDirty upload.
-    /// Used by `CloudSyncEngine.mergeProviderConfig` — it replaces the in-memory config,
-    /// writes it to disk, and publishes the change, but does NOT schedule a re-upload.
-    /// The caller decides separately whether the merge produced data that needs to be
-    /// pushed back to iCloud (via the existing "localHasUnique" re-upload path).
+    /// Apply a merged config without triggering a dirty upload. It replaces the
+    /// in-memory config, writes it to disk, and publishes the change, but does NOT
+    /// schedule a re-upload.
     // [T-provider-sync-apply-interaction-defer] Deferral plumbing for
     // applyMergedConfigFromSync — see the gate comment inside it.
     private var pendingSyncApply: ProviderConfig?

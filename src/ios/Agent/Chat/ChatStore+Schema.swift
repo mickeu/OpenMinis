@@ -181,8 +181,7 @@ extension ChatStore {
         addColumnIfMissing(table: "messages", column: "sent_time", definition: "TEXT")
 
         // One-shot cleanup: drop legacy v1 dirty rows that have a v2
-        // counterpart. Under the V2 engine these have no consumer (the
-        // v1 engine is paused, SyncCore filters via v2Only:true) so they
+        // counterpart. Under the V2 engine these have no consumer so they
         // accumulate forever. The longer-term fix is the markDirty
         // guard above that no longer writes them in V2 mode, but
         // existing installs still carry the rows from before that fix
@@ -279,8 +278,7 @@ extension ChatStore {
         // requesting the history push would override the user's opt-in.
         if dirtyTableLackedPriority, UserDefaults.standard.bool(forKey: "cloudSync.v2.enabled") {
             // Nothing written while the table was broken was ever queued, so
-            // it will not upload by itself. SyncV2Bootstrap turns this into a
-            // one-time history push (re-marks every local record).
+            // it will not upload by itself.
             UserDefaults.standard.set(true, forKey: Self.dirtyTableRepairPendingKey)
             iCloudLogger.warning("[iCloudTrace] sync_dirty_records lacked priority/created_at (first-launch schema bug) — columns added, history re-push pending")
         }
@@ -554,8 +552,7 @@ extension ChatStore {
     }
 
     /// One-shot cleanup: drop legacy v1 dirty rows that have a v2 counterpart.
-    /// Under the V2 engine these have no consumer (the v1 engine is paused,
-    /// SyncCore filters via v2Only:true) so they accumulate forever. The
+    /// Under the V2 engine these have no consumer so they accumulate forever. The
     /// longer-term fix is the markDirty guard that no longer writes them in V2
     /// mode, but existing installs still carry rows from before that fix and
     /// from any V2 build that wrote them as dual-write — so sweep them once.
@@ -634,8 +631,7 @@ extension ChatStore {
     }
 
     /// [T-icloud-dirty-table-fresh-install] UserDefaults flag set when this
-    /// launch found the dirty table in its broken first-launch shape;
-    /// consumed by SyncV2Bootstrap at v2 startup.
+    /// launch found the dirty table in its broken first-launch shape.
     static let dirtyTableRepairPendingKey = "cloudSync.v2.dirtyTableRepairPending"
 
     private func tableExists(_ table: String) -> Bool {

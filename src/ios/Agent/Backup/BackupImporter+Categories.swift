@@ -970,8 +970,7 @@ extension BackupImporter {
         return (written, skipped)
     }
 
-    /// Union-by-id provider merge for iOS 16, where `CloudSyncEngine` (iOS 17+,
-    /// CloudKit-backed) is unavailable.
+    /// Union-by-id provider merge for iOS 16.
     ///
     /// Deliberately conservative and additive: local wins for anything already
     /// present, backup-only items are appended, and every per-device pointer
@@ -1121,9 +1120,8 @@ extension BackupImporter {
         let m = BackupRestoreRules.mergedMCPServers(local: local, backup: backup)
         let out = try JSONSerialization.data(withJSONObject: m.merged, options: [.prettyPrinted, .sortedKeys])
         try out.write(to: dst, options: .atomic)
-        // The store caches servers in memory; scanExternalChanges reloads from
-        // disk, stamps updatedAt and marks each changed server dirty.
-        await MainActor.run { MCPStore.shared.scanExternalChanges() }
+        // The store caches servers in memory; reload it from the merged file.
+        await MainActor.run { MCPStore.shared.load() }
         let total = (backup["mcpServers"] as? [String: Any])?.count ?? 0
         report.imported = m.added
         report.updated = m.updated

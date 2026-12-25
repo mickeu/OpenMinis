@@ -144,9 +144,8 @@ check("Keychain write happens BEFORE any list change (no blank-value entry on fa
 check("same name again updates in place (no duplicate entry), keeps the note",
       save.contains("if let idx = entries.firstIndex(where: { $0.key == key }) {")
       && !between(save, "if let idx = entries.firstIndex(where: { $0.key == key }) {", "return (key, false)").contains(".note"))
-check("both paths persist the key list and queue iCloud sync",
-      save.components(separatedBy: "saveEntries()").count - 1 == 2
-      && save.components(separatedBy: "markEntryDirty(entryId:").count - 1 == 2)
+check("both paths persist the key list",
+      save.components(separatedBy: "saveEntries()").count - 1 == 2)
 check("Settings add/update sanitize by key (shortcut values keep Unicode when edited)",
       store.components(separatedBy: "let cleanValue = Self.sanitizeValue(value, forKey: trimmedKey)").count - 1 == 2
       && store.contains("if isShortcutKey(key) { return sanitizeShortcutValue(value) }"))
