@@ -58,41 +58,55 @@ struct ChatNavAvatar: View {
             .floatingGlass(Circle())
     }
 
-    /// 视频 / 静图 / 图标三种内容之一。
-    private var avatarContent: some View {
-        Group {
-            if let motionURL {
-                AvatarMotionView(url: motionURL)
-                    .id("motion-" + mood.rawValue + "-" + motionKey + "-" + String(moodGeneration))
-            } else if let moodImage {
-                Image(uiImage: moodImage)
-                    .resizable()
-                    .scaledToFit()
-                    .id("mood-" + mood.rawValue + "-" + String(moodGeneration))
-            } else {
-                SoulIconView(icon: icon, size: size * 0.875, cornerRadius: size / 2)
-                    .id("icon-" + icon)
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .transition(.asymmetric(
+    private var avatarIconSize: CGFloat { size * 0.875 }
+    private var avatarIconRadius: CGFloat { size / 2 }
+
+    private var avatarTransition: AnyTransition {
+        .asymmetric(
             insertion: .scale(scale: 1.18).combined(with: .opacity),
             removal: .opacity
-        ))
+        )
+    }
+
+    /// 视频 / 静图 / 图标三种内容之一。
+    @ViewBuilder
+    private var avatarContentBody: some View {
+        if let motionURL {
+            AvatarMotionView(url: motionURL)
+                .id("motion-\(mood.rawValue)-\(motionKey)-\(moodGeneration)")
+        } else if let moodImage {
+            Image(uiImage: moodImage)
+                .resizable()
+                .scaledToFit()
+                .id("mood-\(mood.rawValue)-\(moodGeneration)")
+        } else {
+            SoulIconView(icon: icon, size: avatarIconSize, cornerRadius: avatarIconRadius)
+                .id("icon-\(icon)")
+        }
+    }
+
+    private var avatarContent: some View {
+        avatarContentBody
+            .frame(width: size, height: size)
+            .clipShape(Circle())
+            .transition(avatarTransition)
     }
 
     /// 视觉层：玻璃底 + 内容 + 姿态变换。
     private var avatarVisual: some View {
-        ZStack {
+        let scale: CGFloat = appeared ? stillScale : 0.55
+        let tilt: Double = stillTilt
+        let bob: CGFloat = stillBob
+        let alpha: Double = appeared ? 1 : 0
+        return ZStack {
             avatarGlass
             avatarContent
         }
         .frame(width: size, height: size)
-        .scaleEffect(appeared ? stillScale : 0.55)
-        .rotationEffect(.degrees(stillTilt))
-        .offset(y: stillBob)
-        .opacity(appeared ? 1 : 0)
+        .scaleEffect(scale)
+        .rotationEffect(.degrees(tilt))
+        .offset(y: bob)
+        .opacity(alpha)
     }
 
     /// 交互层：点击、无障碍、工作室 sheet。
