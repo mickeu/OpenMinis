@@ -3486,7 +3486,28 @@ enum ProviderKeychainHelper {
 
     static func loadAPIKey(instanceId: String, caller: String = #function) -> String? {
         let service = "com.openminis.app.provider.\(instanceId)"
-        // Try synchronizable first, then fallback to legacy
+        // Local (non-synchronizable) item first: iCloud Keychain sync is gone.
+        let localQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: AnyObject?
+        let localStatus = SecItemCopyMatching(localQuery as CFDictionary, &result)
+        if localStatus == errSecSuccess, let data = result as? Data {
+            let s = String(data: data, encoding: .utf8)
+            // A decode failure is NOT silent: `hit=false` on a successful
+            // SecItemCopyMatching means the bytes were not valid UTF-8, which is
+            // corruption rather than absence.
+            if s == nil {
+                AppLogger(category: "Keychain").error("read apiKey instanceId=\(instanceId.prefix(8)) src=local FOUND BUT NOT UTF-8 bytes=\(data.count) caller=\(caller)")
+            }
+            return s
+        }
+        // Fallback: a synchronizable entry left over before iCloud Keychain
+        // sync was removed.
         let syncQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -3495,50 +3516,15 @@ enum ProviderKeychainHelper {
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
-        var result: AnyObject?
-        let syncStatus = SecItemCopyMatching(syncQuery as CFDictionary, &result)
-        if syncStatus == errSecSuccess, let data = result as? Data {
-            let s = String(data: data, encoding: .utf8)
-            // [T-keychain-log-volume] The successful fast path is deliberately
-            // SILENT. It reports that nothing happened — the key was found where
-            // it was expected — and it is by far the most frequent Keychain
-            // operation in the app: 206 of 260 sampled apiKey reads were this
-            // line, including bursts of 40 in a single second from one caller
-            // re-reading the same ten instances four times over.
-            //
-            // Everything with diagnostic value is still logged: writes, deletes,
-            // misses (with both OSStatus values) and — importantly — a hit on
-            // the LEGACY path, which is the one that says an entry has not yet
-            // migrated to the synchronizable form. These were added as temporary
-            // scaffolding for T-apikey (3ca9b95ec, 2026-05-08), the bug they
-            // were tracking was fixed in 6e7665512, and the scaffolding then
-            // stayed for four months.
-            //
-            // A decode failure is NOT silent: `hit=false` on a successful
-            // SecItemCopyMatching means the bytes were not valid UTF-8, which is
-            // corruption rather than absence.
-            if s == nil {
-                AppLogger(category: "Keychain").error("read apiKey instanceId=\(instanceId.prefix(8)) src=sync FOUND BUT NOT UTF-8 bytes=\(data.count) caller=\(caller)")
-            }
-            return s
-        }
-        // Fallback to legacy non-sync entry
-        let legacyQuery: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
         result = nil
-        let legacyStatus = SecItemCopyMatching(legacyQuery as CFDictionary, &result)
-        guard legacyStatus == errSecSuccess, let data = result as? Data else {
-            AppLogger(category: "Keychain").info("read apiKey instanceId=\(instanceId.prefix(8)) hit=false syncStatus=\(syncStatus) legacyStatus=\(legacyStatus) caller=\(caller)")
-            noteLockedRead(syncStatus, legacyStatus)
+        let syncStatus = SecItemCopyMatching(syncQuery as CFDictionary, &result)
+        guard syncStatus == errSecSuccess, let data = result as? Data else {
+            AppLogger(category: "Keychain").info("read apiKey instanceId=\(instanceId.prefix(8)) hit=false localStatus=\(localStatus) syncStatus=\(syncStatus) caller=\(caller)")
+            noteLockedRead(localStatus, syncStatus)
             return nil
         }
         let s = String(data: data, encoding: .utf8)
-        AppLogger(category: "Keychain").info("read apiKey instanceId=\(instanceId.prefix(8)) src=legacy hit=\(s != nil) keyLen=\(s?.count ?? 0) syncStatus=\(syncStatus) caller=\(caller)")
+        AppLogger(category: "Keychain").info("read apiKey instanceId=\(instanceId.prefix(8)) src=sync hit=\(s != nil) keyLen=\(s?.count ?? 0) localStatus=\(localStatus) caller=\(caller)")
         return s
     }
 
@@ -3643,7 +3629,28 @@ enum ProviderKeychainHelper {
     static func loadOAuthToken<T: Codable>(instanceId: String, as type: T.Type, caller: String = #function) -> T? {
         let service = "com.openminis.app.provider.\(instanceId)"
         let acct = "oauth-token"
-        // Try synchronizable first
+        // Local (non-synchronizable) item first: iCloud Keychain sync is gone.
+        let localQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: acct,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: AnyObject?
+        let localStatus = SecItemCopyMatching(localQuery as CFDictionary, &result)
+        if localStatus == errSecSuccess, let data = result as? Data {
+            let decoded = try? JSONDecoder().decode(type, from: data)
+            // A DECODE failure is kept and raised to error: the blob was found
+            // but does not fit the expected Codable — it presents to the caller
+            // as "not signed in", so it needs to be greppable.
+            if decoded == nil {
+                AppLogger(category: "Keychain").error("read oauthToken instanceId=\(instanceId.prefix(8)) src=local FOUND BUT UNDECODABLE as \(type) blobLen=\(data.count) caller=\(caller)")
+            }
+            return decoded
+        }
+        // Fallback: a synchronizable entry left over before iCloud Keychain
+        // sync was removed.
         let syncQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -3652,41 +3659,19 @@ enum ProviderKeychainHelper {
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
-        var result: AnyObject?
-        let syncStatus = SecItemCopyMatching(syncQuery as CFDictionary, &result)
-        if syncStatus == errSecSuccess, let data = result as? Data {
-            let decoded = try? JSONDecoder().decode(type, from: data)
-            // [T-keychain-log-volume] Silent on the successful fast path, as for
-            // apiKey above. A DECODE failure is kept and raised to error: the
-            // blob was found but does not fit the expected Codable, which is the
-            // shape of a schema change or a corrupted entry — and it presents to
-            // the caller as "not signed in", so it needs to be greppable.
-            if decoded == nil {
-                AppLogger(category: "Keychain").error("read oauthToken instanceId=\(instanceId.prefix(8)) src=sync FOUND BUT UNDECODABLE as \(type) blobLen=\(data.count) caller=\(caller)")
-            }
-            return decoded
-        }
-        // Fallback to legacy
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: acct,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
         // [T-envvar-redactor-crash] Clear before reusing: SecItemCopyMatching
         // writes a +1 reference straight through the pointer without releasing
         // what was there, so reusing a non-nil `result` corrupts ARC's
-        // ownership bookkeeping (loadAPIKey above already does this).
+        // ownership bookkeeping.
         result = nil
-        let legacyStatus = SecItemCopyMatching(query as CFDictionary, &result)
-        guard legacyStatus == errSecSuccess, let data = result as? Data else {
-            AppLogger(category: "Keychain").info("read oauthToken instanceId=\(instanceId.prefix(8)) hit=false syncStatus=\(syncStatus) legacyStatus=\(legacyStatus) caller=\(caller)")
-            noteLockedRead(syncStatus, legacyStatus)
+        let syncStatus = SecItemCopyMatching(syncQuery as CFDictionary, &result)
+        guard syncStatus == errSecSuccess, let data = result as? Data else {
+            AppLogger(category: "Keychain").info("read oauthToken instanceId=\(instanceId.prefix(8)) hit=false localStatus=\(localStatus) syncStatus=\(syncStatus) caller=\(caller)")
+            noteLockedRead(localStatus, syncStatus)
             return nil
         }
         let decoded = try? JSONDecoder().decode(type, from: data)
-        AppLogger(category: "Keychain").info("read oauthToken instanceId=\(instanceId.prefix(8)) src=legacy hit=true decoded=\(decoded != nil) syncStatus=\(syncStatus) caller=\(caller)")
+        AppLogger(category: "Keychain").info("read oauthToken instanceId=\(instanceId.prefix(8)) src=sync hit=true decoded=\(decoded != nil) localStatus=\(localStatus) caller=\(caller)")
         return decoded
     }
 
@@ -3818,7 +3803,26 @@ enum ProviderKeychainHelper {
 
     static func loadOAuthString(instanceId: String, account: String, caller: String = #function) -> String? {
         let service = "com.openminis.app.provider.\(instanceId)"
-        // Try synchronizable first
+        // Local (non-synchronizable) item first: iCloud Keychain sync is gone.
+        let localQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: AnyObject?
+        let localStatus = SecItemCopyMatching(localQuery as CFDictionary, &result)
+        if localStatus == errSecSuccess, let data = result as? Data {
+            let s = String(data: data, encoding: .utf8)
+            // A non-UTF-8 payload is still reported.
+            if s == nil {
+                AppLogger(category: "Keychain").error("read oauthString instanceId=\(instanceId.prefix(8)) acct=\(account) src=local FOUND BUT NOT UTF-8 bytes=\(data.count) caller=\(caller)")
+            }
+            return s
+        }
+        // Fallback: a synchronizable entry left over before iCloud Keychain
+        // sync was removed.
         let syncQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -3827,35 +3831,16 @@ enum ProviderKeychainHelper {
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
-        var result: AnyObject?
-        let syncStatus = SecItemCopyMatching(syncQuery as CFDictionary, &result)
-        if syncStatus == errSecSuccess, let data = result as? Data {
-            let s = String(data: data, encoding: .utf8)
-            // [T-keychain-log-volume] Silent on the successful fast path; a
-            // non-UTF-8 payload is still reported.
-            if s == nil {
-                AppLogger(category: "Keychain").error("read oauthString instanceId=\(instanceId.prefix(8)) acct=\(account) src=sync FOUND BUT NOT UTF-8 bytes=\(data.count) caller=\(caller)")
-            }
-            return s
-        }
-        // Fallback to legacy
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
         // [T-envvar-redactor-crash] Clear before reusing — see loadOAuthToken.
         result = nil
-        let legacyStatus = SecItemCopyMatching(query as CFDictionary, &result)
-        guard legacyStatus == errSecSuccess, let data = result as? Data else {
-            AppLogger(category: "Keychain").info("read oauthString instanceId=\(instanceId.prefix(8)) acct=\(account) hit=false syncStatus=\(syncStatus) legacyStatus=\(legacyStatus) caller=\(caller)")
-            noteLockedRead(syncStatus, legacyStatus)
+        let syncStatus = SecItemCopyMatching(syncQuery as CFDictionary, &result)
+        guard syncStatus == errSecSuccess, let data = result as? Data else {
+            AppLogger(category: "Keychain").info("read oauthString instanceId=\(instanceId.prefix(8)) acct=\(account) hit=false localStatus=\(localStatus) syncStatus=\(syncStatus) caller=\(caller)")
+            noteLockedRead(localStatus, syncStatus)
             return nil
         }
         let s = String(data: data, encoding: .utf8)
-        AppLogger(category: "Keychain").info("read oauthString instanceId=\(instanceId.prefix(8)) acct=\(account) src=legacy hit=\(s != nil) valLen=\(s?.count ?? 0) syncStatus=\(syncStatus) caller=\(caller)")
+        AppLogger(category: "Keychain").info("read oauthString instanceId=\(instanceId.prefix(8)) acct=\(account) src=sync hit=\(s != nil) valLen=\(s?.count ?? 0) localStatus=\(localStatus) caller=\(caller)")
         return s
     }
 

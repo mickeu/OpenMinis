@@ -322,7 +322,17 @@ final class EnvVarStore: ObservableObject {
             guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return nil }
             return result as? Data
         }
-        // Try synchronizable first
+        // Local (non-synchronizable) item first: iCloud Keychain sync is gone.
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: key,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        if let data = copyData(query) { return String(data: data, encoding: .utf8) }
+        // Fallback: a synchronizable entry left over before iCloud Keychain
+        // sync was removed.
         let syncQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
@@ -331,16 +341,7 @@ final class EnvVarStore: ObservableObject {
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
-        if let data = copyData(syncQuery) { return String(data: data, encoding: .utf8) }
-        // Fallback to legacy non-sync
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: keychainService,
-            kSecAttrAccount as String: key,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        guard let data = copyData(query) else { return nil }
+        guard let data = copyData(syncQuery) else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
