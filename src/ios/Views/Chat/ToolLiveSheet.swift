@@ -1004,6 +1004,7 @@ struct ToolLiveSheet: View {
     var onTakeoverDone: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.chatSessionId) private var sessionId
+    @Environment(\.openMinisURL) private var openMinisURL
 
     /// [T-sub-agents-resume] True for an agent block whose run the app lost —
     /// the payload still says "running" but no job is alive to back it.
@@ -1196,6 +1197,11 @@ struct ToolLiveSheet: View {
             if let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" {
                 activeSheet = .linkPreview(url)
                 return .handled
+            }
+            // 自签版 Info.plist 不再注册 minis（归 TF/商店版）：面板里的 minis/minisss 链接
+            // 交回聊天页处理，不能 .systemAction（那会跳错版或点了没反应）。
+            if let scheme = url.scheme?.lowercased(), scheme == "minis" || scheme == "minisss" {
+                return openMinisURL(IncomingURLRouter.normalizeIncomingScheme(url))
             }
             return .systemAction
         })

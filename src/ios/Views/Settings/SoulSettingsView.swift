@@ -115,7 +115,11 @@ struct SoulSettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: .soulMdChanged)) { _ in
             if isDirty {
                 let fresh = SoulStore.cachedMetadata.icon
-                if icon == storeIcon, icon != fresh { icon = fresh }
+                if icon == storeIcon, icon != fresh {
+                    icon = fresh
+                    // 同步刷进 loadedRef：否则用户把别的字段改回原样后 isDirty 仍恒为 true。
+                    loadedRef.value.metadata.icon = fresh
+                }
                 storeIcon = fresh
             } else {
                 reload()

@@ -145,6 +145,15 @@ final class AvatarAutoLook: ObservableObject {
         UIImage(contentsOfFile: moodsDir.appendingPathComponent(mood.rawValue + ".png").path)
     }
 
+    private static func moodURL(_ mood: AvatarMood) -> URL {
+        moodsDir.appendingPathComponent(mood.rawValue + ".png")
+    }
+
+    /// 换装生成期的暂存路径：全部 mood 生成完再统一换到 `moodURL`。
+    private static func stagedMoodURL(_ mood: AvatarMood) -> URL {
+        moodsDir.appendingPathComponent(mood.rawValue + ".new.png")
+    }
+
     /// `motion/<mood>.mp4` 或 `.mov`（ProRes 4444 带 alpha 的透明视频）；没有返回 nil。
     /// [T-avatar-ownclip] 先看用户自己上传的 clip（nanoMuse OwnClip 同款）：
     /// `motion/own-<mood>.*` → `motion/own.*` → 自动生成的 `motion/<mood>.*`。
@@ -199,38 +208,14 @@ final class AvatarAutoLook: ObservableObject {
                                                              reference: Self.currentIconPNG(),
                                                              destination: looksDir)
                 let transparentIdle = Self.removingBackground(idlePNG) ?? idlePNG
-                try? FileManager.default.createDirectory(at: Self.moodsDir, withIntermediateDirectories: true)
-                try? transparentIdle.write(to: Self.moodsDir.appendingPathComponent("idle.png"), options: .atomic)
-                // 先清掉旧一套的姿态图：任一张生成失败或没有 image_input 模型时，
-                // 旧 look 的旧图会被继续显示，跟新 icon 混搭；清掉后统一回退到新 idle。
-                for mood in [AvatarMood.working, .waiting, .happy, .error] {
-                    try? FileManager.default.removeItem(at: Self.moodsDir.appendingPathComponent(mood.rawValue + ".png"))
-                }
-                // 先写各 mood 姿态图（图生图，走同一张 idle 作参考；无 image_input 就跳过）。
-                if let entry = Self.editableEntry() {
-                    // 参考图用刚抠好的新 idle（之前取 currentIconPNG() 是上一个时段/用户的旧图，
-                    // 从第二次换装起 mood 图会穿上一时段的衣服）。
-                    let ref = transparentIdle
-                    try? FileManager.default.createDirectory(at: Self.moodsDir, withIntermediateDirectories: true)
-                    for mood in [AvatarMood.working, .waiting, .happy, .error] {
-                        let prompt = "以这张图片里的同一角色为参考，只改姿势和道具：" + Self.moodPrompt(mood)
-                        if let png = try? await Self.callImageModel(prompt: prompt,
-                                                                    reference: ref,
-                                                                    entry: entry,
-                                                                    destination: Self.moodsDir) {
-                            let cut = Self.removingBackground(png) ?? png
-                            try? cut.write(to: Self.moodsDir.appendingPathComponent(mood.rawValue + ".png"),
-                                           options: .atomic)
-                        }
-                    }
-                    NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
-                }
                 guard let image = UIImage(data: transparentIdle) else { throw AvatarLookError.unreadable }
                 let dataURI: String
                 switch SoulIconImage.encode(image) {
                 case .success(let s): dataURI = s
                 case .failure: throw AvatarLookError.unreadable
                 }
+                // 先把新 icon 写进 SOUL.md 并记账：后面写 mood 文件即使失败/中断，
+                // 头像回退到的 idle 也是新造型，不会出现「旧 icon + 新姿态图」分裂。
                 var file = SoulStore.load() ?? SoulFile(metadata: .default, body: "")
                 file.metadata.icon = dataURI
                 try SoulStore.save(file)
@@ -242,6 +227,35 @@ final class AvatarAutoLook: ObservableObject {
                 // 上一套造型的自动生成视频（motion/<mood>.*）作废：不删的话新图已经换好、
                 // 头像还在播旧衣服的视频，直到新视频写完（或一直失败就永远错位）。
                 Self.clearAutoMotionVideos()
+                // 上一套造型的姿态图作废：各张先写 <mood>.new.png，全部生成完再统一替换；
+                // 生成期间仍沿用旧图（状态切换不闪回 idle），生成失败的删掉旧图、统一回退新 idle。
+                try? FileManager.default.createDirectory(at: Self.moodsDir, withIntermediateDirectories: true)
+                try? transparentIdle.write(to: Self.moodURL(.idle), options: .atomic)
+                var staged: [AvatarMood] = []
+                if let entry = Self.editableEntry() {
+                    // 参考图用刚抠好的新 idle（之前取 currentIconPNG() 是上一个时段/用户的旧图，
+                    // 从第二次换装起 mood 图会穿上一时段的衣服）。
+                    let ref = transparentIdle
+                    for mood in [AvatarMood.working, .waiting, .happy, .error] {
+                        let prompt = "以这张图片里的同一角色为参考，只改姿势和道具：" + Self.moodPrompt(mood)
+                        if let png = try? await Self.callImageModel(prompt: prompt,
+                                                                    reference: ref,
+                                                                    entry: entry,
+                                                                    destination: Self.moodsDir) {
+                            let cut = Self.removingBackground(png) ?? png
+                            if (try? cut.write(to: Self.stagedMoodURL(mood), options: .atomic)) != nil {
+                                staged.append(mood)
+                            }
+                        }
+                    }
+                }
+                for mood in [AvatarMood.working, .waiting, .happy, .error] {
+                    let dst = Self.moodURL(mood)
+                    let tmp = Self.stagedMoodURL(mood)
+                    try? FileManager.default.removeItem(at: dst)
+                    if staged.contains(mood) { try? FileManager.default.moveItem(at: tmp, to: dst) }
+                    try? FileManager.default.removeItem(at: tmp)
+                }
                 NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
                 MinisToast.show(AppLocalized("Changed look"))
                 // [T-avatar-video-endpoint] 有 video_output 模型时再画 4 段循环短视频

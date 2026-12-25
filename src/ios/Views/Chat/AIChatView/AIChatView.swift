@@ -1211,7 +1211,9 @@ struct AIChatView: View {
         // 自签版 Info.plist 不再注册 minis（它归 TF/商店版），应用内 openURL(minis://)
         // 若交给系统会跳错版或没反应：这里统一把 minis/minisss 留在本 App 内处理，其他 scheme 照旧走系统。
         .environment(\.openURL, OpenURLAction { url in
-            if url.scheme == "minis" || url.scheme == "minisss" { return handleMinisURLTap(url) }
+            if let scheme = url.scheme?.lowercased(), scheme == "minis" || scheme == "minisss" {
+                return handleMinisURLTap(IncomingURLRouter.normalizeIncomingScheme(url))
+            }
             return .systemAction
         })
         .environment(\.openImageGallery, OpenImageGalleryAction { presentation in
