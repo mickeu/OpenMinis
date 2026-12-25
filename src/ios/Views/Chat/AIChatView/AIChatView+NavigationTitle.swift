@@ -74,7 +74,8 @@ extension AIChatView {
             .accessibilityValue(Text(isAuthed
                 ? AppLocalized("\(modelName), signed in", comment: "VoiceOver value: model picker, authenticated")
                 : AppLocalized("\(modelName), not signed in", comment: "VoiceOver value: model picker, not authenticated"))
-                + Text(quotaLow ? AppLocalized(", quota low", comment: "VoiceOver: appended to the model value when the model's quota or balance is low") : ""))
+                + Text(quotaLow ? AppLocalized(", quota low", comment: "VoiceOver: appended to the model value when the model's quota or balance is low") : "")
+                + Text(displayedSpeedTier == .standard ? "" : ", " + displayedSpeedTier.title))
             .accessibilityHint(Text("Opens the model picker", comment: "VoiceOver hint for the model picker button"))
             .accessibilityAddTraits(.isButton)
 
