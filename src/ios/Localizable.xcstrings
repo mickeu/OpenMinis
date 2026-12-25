@@ -501440,28 +501440,6 @@
         }
       }
     },
-    "Change name" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Change name"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更改名字"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "變更名字"
-          }
-        }
-      }
-    },
     "Changed look" : {
       "localizations" : {
         "en" : {
@@ -501964,28 +501942,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "\\(modelName)，已登入"
-          }
-        }
-      }
-    },
-    "Long press to change the name" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Long press to change the name"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "长按更改名字"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長按變更名字"
           }
         }
       }

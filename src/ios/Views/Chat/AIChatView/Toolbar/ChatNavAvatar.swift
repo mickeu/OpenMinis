@@ -3,8 +3,7 @@
 //  Minis - chat page (AIChatView)
 //
 //  [T-avatar-nav] 会话页顶部居中的大头像（[T-avatar-bigface] ChatBigFaceHeader，44–76pt，默认 76）：
-//  - 点它弹「头像工作室」sheet（6 槽位自传视频 + 头像大小）
-//  - 长按改名（UIAlertController 写 SOUL.md 的 name，SoulStore.save → .soulMdChanged）
+//  - 点它弹「头像工作室」sheet（6 槽位自传视频 + 头像大小）；改名只走 设置 → Soul
 //  - 显示两层换装结果（[T-avatar-autolook]）：
 //      look（时段造型）→ `soul.icon`（idle 待命图，透明底）
 //      mood（状态姿态）→ `memory/AvatarStudio/moods/<mood>.png`
@@ -28,7 +27,6 @@ struct ChatNavAvatar: View {
     @EnvironmentObject private var vm: AIChatViewModel
     @ObservedObject private var asks = UserAskCenter.shared
     @State private var icon: String = SoulMetadata.default.icon
-    @State private var name: String = ""
     @State private var appeared = false
     @State private var mood: AvatarMood = .idle
     @State private var moodImage: UIImage?
@@ -83,12 +81,9 @@ struct ChatNavAvatar: View {
             .opacity(appeared ? 1 : 0)
         .contentShape(Circle())
         .onTapGesture { showStudio = true }
-        .onLongPressGesture(minimumDuration: 0.45) { renameTapped() }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(AppLocalized("Avatar Studio"))
-        .accessibilityHint(AppLocalized("Long press to change the name"))
-        .accessibilityAction(named: Text(AppLocalized("Change name"))) { renameTapped() }
         .sheet(isPresented: $showStudio) { studioSheet }
         .onAppear {
             reload()
@@ -188,7 +183,6 @@ struct ChatNavAvatar: View {
     private func reload() {
         let meta = SoulStore.cachedMetadata
         if icon != meta.icon { icon = meta.icon }
-        name = meta.name
     }
 
     /// 点头像弹出的小卡片：按内容自适应高度（iOS 18+ 用 fitted；老系统退回半屏/全屏两档），
@@ -214,49 +208,6 @@ struct ChatNavAvatar: View {
         }
     }
 
-    // MARK: - 改名
-
-    /// toolbar item 里挂 SwiftUI `.alert` 不保证能弹（尤其 iOS 16 bar 项），
-    /// 直接对顶层 VC present UIAlertController。
-    private func renameTapped() {
-        guard let presenter = Self.topPresenter() else { return }
-        let alert = UIAlertController(title: AppLocalized("Change name"), message: nil, preferredStyle: .alert)
-        alert.addTextField { field in
-            field.text = name
-            field.placeholder = AppLocalized("Name")
-            field.clearButtonMode = .whileEditing
-        }
-        alert.addAction(UIAlertAction(title: AppLocalized("Cancel"), style: .cancel))
-        alert.addAction(UIAlertAction(title: AppLocalized("Save"), style: .default) { [weak alert] _ in
-            self.saveName(alert?.textFields?.first?.text ?? "")
-        })
-        presenter.present(alert, animated: true)
-    }
-
-    private func saveName(_ text: String) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != name else { return }
-        var file = SoulStore.load() ?? SoulFile(metadata: .default, body: "")
-        file.metadata.name = trimmed
-        do {
-            try SoulStore.save(file)
-            name = trimmed
-        } catch {
-            MinisToast.show(error.localizedDescription,
-                            systemImage: "exclamationmark.triangle.fill")
-        }
-    }
-
-    private static func topPresenter() -> UIViewController? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let window = scenes.first(where: { $0.activationState == .foregroundActive })?.keyWindow
-            ?? scenes.first?.keyWindow
-        var top = window?.rootViewController
-        while let presented = top?.presentedViewController, !presented.isBeingDismissed {
-            top = presented
-        }
-        return top
-    }
 }
 
 #if os(iOS)
