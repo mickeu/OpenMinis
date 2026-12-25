@@ -682,9 +682,11 @@ struct BackupRestoreView: View {
         var task = BackgroundTaskIdentifier.invalid
         task = AppLifecycle.beginBackgroundTask(withName: "restore-file-picker") {
             // Expiry: the system terminates an app that does not end its task
-            // inside the handler, so end it here and drop the state.
+            // inside the handler. Only end the one this state still holds —
+            // a picker that already released it has ended it once.
+            guard self.pickAssertionID == task else { return }
+            self.pickAssertionID = nil
             AppLifecycle.endBackgroundTask(task)
-            if self.pickAssertionID == task { self.pickAssertionID = nil }
         }
         pickAssertionID = task
     }
