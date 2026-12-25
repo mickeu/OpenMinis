@@ -60,6 +60,8 @@ struct BridgedAssistantHeaderV3: View {
             )
             // [T-avatar-nav] 头像旁边不再显示名字（SOUL name 只留在设置/改名里）。
         }
+        // 名字去掉后只剩 22pt 图标：把可点区域补回 44pt 宽（高度不变，不挪动消息排版）。
+        .frame(minWidth: 44, alignment: .leading)
         // [T-ios-assistant-header-open-soul] Hit area and tap, applied to the
         // icon+name HStack only — NOT to the full-width row below it.
         //
