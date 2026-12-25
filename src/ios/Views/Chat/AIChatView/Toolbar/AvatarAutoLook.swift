@@ -408,10 +408,9 @@ final class AvatarAutoLook: ObservableObject {
         throw AvatarLookError.generationFailed((result["error"] as? String) ?? "no output file")
     }
 
-    // MARK: - 视频（预留端点，nanoMuse 的四段动作）
+    // MARK: - 视频（nanoMuse 的动作端点）
 
-    /// nanoMuse 的固定动作（`NanoMuseAvatarMotion.motionPrompt`）：每段循环 4 秒；
-    /// error 不做视频。只负责给「图→视频」端点的 prompt，播放侧后续再接。
+    /// nanoMuse 的固定动作（`NanoMuseAvatarMotion.motionPrompt`）：每段循环 4 秒，5 个 mood 全覆盖。
     static func motionPrompt(_ mood: AvatarMood) -> String {
         let action: String
         switch mood {
@@ -435,7 +434,7 @@ final class AvatarAutoLook: ObservableObject {
     private static var animateGeneration = 0
 
     /// agent loop 里配了 video_output 模型（`AvatarVideoEndpoint.current != nil`）时，
-    /// 才为 4 个会动的 mood 逐段调 DashScope 图生视频，写入 `motion/<mood>.mp4`（会消耗该模型的额度）；
+    /// 才为 5 个 mood 逐段调 DashScope 图生视频，写入 `motion/<mood>.mp4`（会消耗该模型的额度）；
     /// 没配就什么都不做。失败的单段被 `try?` 跳过，不影响其余段。
     private static func animateMoodsIfAvailable(generation: Int) async {
         guard generation == animateGeneration, let endpoint = AvatarVideoEndpoint.current else { return }
@@ -444,7 +443,7 @@ final class AvatarAutoLook: ObservableObject {
         // 没有 image_input 模型时姿态图不随换装更新（保留上一套的旧图）：
         // 只有 idle.png 是新造型，其余 mood 拿旧图当首帧会生成旧衣服的视频。
         let videoMoods: [AvatarMood] = editableEntry() != nil
-            ? [AvatarMood.idle, .working, .waiting, .happy]
+            ? [AvatarMood.idle, .working, .waiting, .happy, .error]
             : [AvatarMood.idle]
         for mood in videoMoods {
             guard generation == animateGeneration else { return }
@@ -462,7 +461,7 @@ final class AvatarAutoLook: ObservableObject {
             guard generation == animateGeneration else { return }
             guard (try? mp4.write(to: motionDir.appendingPathComponent(mood.rawValue + ".mp4"),
                                   options: .atomic)) != nil else { continue }
-            // 每写完一段就通知：不等四段全跑完（每段要上传+轮询数分钟）才换动态头像。
+            // 每写完一段就通知：不等五段全跑完（每段要上传+轮询数分钟）才换动态头像。
             NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
         }
     }
