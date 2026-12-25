@@ -201,6 +201,11 @@ final class AvatarAutoLook: ObservableObject {
                 let transparentIdle = Self.removingBackground(idlePNG) ?? idlePNG
                 try? FileManager.default.createDirectory(at: Self.moodsDir, withIntermediateDirectories: true)
                 try? transparentIdle.write(to: Self.moodsDir.appendingPathComponent("idle.png"), options: .atomic)
+                // 先清掉旧一套的姿态图：任一张生成失败或没有 image_input 模型时，
+                // 旧 look 的旧图会被继续显示，跟新 icon 混搭；清掉后统一回退到新 idle。
+                for mood in [AvatarMood.working, .waiting, .happy, .error] {
+                    try? FileManager.default.removeItem(at: Self.moodsDir.appendingPathComponent(mood.rawValue + ".png"))
+                }
                 // 先写各 mood 姿态图（图生图，走同一张 idle 作参考；无 image_input 就跳过）。
                 if let entry = Self.editableEntry() {
                     // 参考图用刚抠好的新 idle（之前取 currentIconPNG() 是上一个时段/用户的旧图，
@@ -242,7 +247,10 @@ final class AvatarAutoLook: ObservableObject {
                 // [T-avatar-video-endpoint] 有 video_output 模型时再画 4 段循环短视频
                 //（idle/working/waiting/happy）。每段要上传+轮询（可能数分钟），放到独立 Task 里，
                 // 不阻塞换装完成提示、也不让 isWorking 卡住；没配 video_output 模型时直接返回。
-                Task { await Self.animateMoodsIfAvailable() }
+                // 代次 +1：上一套还在跑的视频任务写盘前会对一次代次，旧产物直接丢弃。
+                Self.animateGeneration &+= 1
+                let generation = Self.animateGeneration
+                Task { await Self.animateMoodsIfAvailable(generation: generation) }
             } catch {
                 lastError = error.localizedDescription
                 var st = loadState()
@@ -383,14 +391,18 @@ final class AvatarAutoLook: ObservableObject {
             + "and the motion loops naturally with the character back in its starting pose at the end."
     }
 
+    /// 换装代次：每次新 look 落盘后 +1。后台视频任务写盘前对一次，不是当代就退出。
+    private static var animateGeneration = 0
+
     /// agent loop 里配了 video_output 模型（`AvatarVideoEndpoint.current != nil`）时，
     /// 才为 4 个会动的 mood 逐段调 DashScope 图生视频，写入 `motion/<mood>.mp4`（会消耗该模型的额度）；
     /// 没配就什么都不做。失败的单段被 `try?` 跳过，不影响其余段。
-    private static func animateMoodsIfAvailable() async {
-        guard let endpoint = AvatarVideoEndpoint.current else { return }
+    private static func animateMoodsIfAvailable(generation: Int) async {
+        guard generation == animateGeneration, let endpoint = AvatarVideoEndpoint.current else { return }
         let motionDir = studioDir.appendingPathComponent("motion", isDirectory: true)
         try? FileManager.default.createDirectory(at: motionDir, withIntermediateDirectories: true)
         for mood in [AvatarMood.idle, .working, .waiting, .happy] {
+            guard generation == animateGeneration else { return }
             // 用户自己上传的 clip 永远优先显示（own-<mood> / own），自动生成的同 mood 会被遮住，
             // 不再白花一次付费图生视频。
             let hasOwnClip = AvatarOwnClipStore.fileURL(.default) != nil
@@ -401,9 +413,12 @@ final class AvatarAutoLook: ObservableObject {
             guard let mp4 = try? await AvatarVideoEndpoint.imageToVideo(
                 endpoint: endpoint, firstFrame: frame,
                 prompt: motionPrompt(mood), seconds: 4) else { continue }
+            // 生成期间已经换到下一套 look：这张是旧造型的视频，丢掉。
+            guard generation == animateGeneration else { return }
             try? mp4.write(to: motionDir.appendingPathComponent(mood.rawValue + ".mp4"),
                            options: .atomic)
         }
+        guard generation == animateGeneration else { return }
         NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
     }
 

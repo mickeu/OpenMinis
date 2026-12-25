@@ -12,6 +12,8 @@ struct SoulSettingsView: View {
     /// [T-soul-custom-icon] The user's identity icon: an emoji, a
     /// `data:image/png;base64,…` URI, or empty for the default sparkle.
     @State private var icon: String = SoulMetadata.default.icon
+    /// 上一次从 SoulStore 同步到的 icon：用来分辨「用户正在改 icon」与「icon 只是没动过」。
+    @State private var storeIcon: String = SoulMetadata.default.icon
     @State private var showIconOptions = false
     @State private var showEmojiPrompt = false
     @State private var emojiDraft = ""
@@ -109,10 +111,12 @@ struct SoulSettingsView: View {
         }
         // 别处写了 SOUL.md（自动换装会更新 icon）：没在编辑就整页刷新；正在编辑只同步 icon，
         // 不把用户未保存的 name/body 冲掉，也不让保存时把新 icon 盖回旧值。
+        // 用户正在改 icon 时（icon != storeIcon）保留他的编辑，不拿后台换装的 icon 覆盖。
         .onReceive(NotificationCenter.default.publisher(for: .soulMdChanged)) { _ in
             if isDirty {
                 let fresh = SoulStore.cachedMetadata.icon
-                if icon != fresh { icon = fresh }
+                if icon == storeIcon, icon != fresh { icon = fresh }
+                storeIcon = fresh
             } else {
                 reload()
             }
@@ -316,6 +320,7 @@ struct SoulSettingsView: View {
         name = file.metadata.name
         rawEmoji = file.metadata.emoji
         icon = file.metadata.icon
+        storeIcon = file.metadata.icon
         style = file.metadata.style
         lang = file.metadata.lang
         bodyText = file.body
@@ -328,6 +333,7 @@ struct SoulSettingsView: View {
             let f = currentFile
             try SoulStore.save(f)
             loadedRef.value = f
+            storeIcon = f.metadata.icon
             saveError = nil
             // [UI-261105-01] Same floating "Saved" toast as the GLOBAL.md and
             // SKILL.md editors (it also stays above the keyboard).
