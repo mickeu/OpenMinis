@@ -101,6 +101,8 @@ struct NavTitleKey: Equatable {
     let resolvedText: String?
     let hasBinding: Bool
     let hasProviders: Bool
+    /// [T-navbar-model-leading] 左上的模型控件会画配额点：低配额是显示输入，必须进门控。
+    let quotaLow: Bool
     let showThinkingBadge: Bool
     let thinkingLevelName: String
     let fallbackTrigger: Int
@@ -193,6 +195,7 @@ struct ChatToolbarHost<Leading: View, Trailing: View>: View, Equatable {
                 if l.resolvedText != r.resolvedText { diffs.append("resolvedText") }
                 if l.hasBinding != r.hasBinding { diffs.append("hasBinding") }
                 if l.hasProviders != r.hasProviders { diffs.append("hasProviders") }
+                if l.quotaLow != r.quotaLow { diffs.append("quotaLow") }
                 if l.showThinkingBadge != r.showThinkingBadge { diffs.append("showThinkingBadge") }
                 if l.thinkingLevelName != r.thinkingLevelName { diffs.append("thinkingLevelName") }
                 if l.fallbackTrigger != r.fallbackTrigger { diffs.append("fallbackTrigger") }

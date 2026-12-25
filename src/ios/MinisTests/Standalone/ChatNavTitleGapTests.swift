@@ -4,8 +4,9 @@
 // [UI-261102-07] The chat page's first frame has the session's title.
 // [FIX-261102-19] A chat's first fill waits for the push to end.
 //
-//   [1] the shipping ChatNavGap rules
-//   [2] source guards on the layout and the seed
+//   (the ChatNavGap rule tests were removed together with ChatNavGapCentredLayout /
+//    ChatNavGap: the big-face avatar header replaced the 3-line title view)
+//   [2] source guards on the seed
 //
 // UIKit's bar is not run here; the swipe itself was reproduced on the iPhone VM.
 //
@@ -35,53 +36,8 @@ func run(_ args: [String]) -> (Int32, String) {
 }
 
 let titleSrc = source("Views/Chat/AIChatView/AIChatView+NavigationTitle.swift")
-let block = between(titleSrc, "// BEGIN ChatNavGap", "// END ChatNavGap") ?? ""
-check("the shipping rules are found", !block.isEmpty)
-
-print("[1] the shipping rules")
-let dir = FileManager.default.temporaryDirectory.appendingPathComponent("navgap-\(getpid())")
-try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-let file = dir.appendingPathComponent("main.swift")
-let program = """
-import Foundation
-\(block)
-func p(_ k: String, _ v: Any) { print("\\(k)=\\(v)") }
-p("real", ChatNavGap.width(bounds: 278, lastGap: nil, barWidth: 430))
-p("realOverLast", ChatNavGap.width(bounds: 300, lastGap: 278, barWidth: 430))
-p("stale", ChatNavGap.width(bounds: ChatNavGap.greedyWidth, lastGap: 278, barWidth: 430))
-p("staleWide", ChatNavGap.width(bounds: ChatNavGap.greedyWidth, lastGap: 391, barWidth: 669))
-p("first", ChatNavGap.width(bounds: ChatNavGap.greedyWidth, lastGap: nil, barWidth: 430))
-p("firstNarrow", ChatNavGap.width(bounds: ChatNavGap.greedyWidth, lastGap: nil, barWidth: 200))
-p("gap278", ChatNavGap.isRealGap(278))
-p("gapStale", ChatNavGap.isRealGap(ChatNavGap.greedyWidth))
-"""
-try! program.write(to: file, atomically: true, encoding: .utf8)
-let exe = dir.appendingPathComponent("t").path
-let (cc, ccOut) = run(["xcrun", "swiftc", "-suppress-warnings", "-o", exe, file.path])
-check("the rules compile", cc == 0, ccOut.components(separatedBy: "\n").filter { $0.contains("error:") }.prefix(3).joined(separator: " "))
-var out: [String: String] = [:]
-for line in run([exe]).1.split(separator: "\n") {
-    let kv = line.split(separator: "=", maxSplits: 1).map(String.init)
-    if kv.count == 2 { out[kv[0]] = kv[1] }
-}
-func eq(_ label: String, _ key: String, _ want: String) { check(label, out[key] == want, "got \(out[key] ?? "nil")") }
-eq("a real gap is used as it is", "real", "278.0")
-eq("a new real gap replaces the last one", "realOverLast", "300.0")
-eq("bounds at the ideal width use the last real gap", "stale", "278.0")
-eq("…on a wider bar too", "staleWide", "391.0")
-eq("no gap on record: the bar less its buttons", "first", "278.0")
-eq("…never under the title's minimum", "firstNarrow", "120.0")
-eq("278 pt is a real gap", "gap278", "true")
-eq("the ideal width is not", "gapStale", "false")
 
 print("[2] source guards")
-let layout = between(titleSrc, "private struct ChatNavGapCentredLayout: Layout {", "// BEGIN ChatNavGap") ?? ""
-check("the title is not centred on the bounds", !layout.contains("bounds.midX"))
-check("it is centred in the gap, from the leading edge", layout.contains("CGPoint(x: bounds.minX + gap / 2, y: bounds.midY)"))
-check("the child is offered the gap", layout.contains("ProposedViewSize(width: gap, height: bounds.height)"))
-check("only a real gap is remembered", layout.contains("if ChatNavGap.isRealGap(bounds.width) { cache.gapWidth = gap }"))
-check("the gap survives a cache update", layout.contains("func updateCache(_ cache: inout Cache, subviews: Subviews) {}"))
-check("UIKit still gets the ideal width", layout.contains("?? ChatNavGap.greedyWidth"))
 let lifecycle = source("Agent/Chat/ChatLifecycleSupport.swift")
 let view = source("Views/Chat/AIChatView/AIChatView.swift")
 check("the list keeps a copy per session", lifecycle.contains("sessionSeeds = Dictionary(visible.map { ($0.id, $0) }"))

@@ -110,6 +110,7 @@ enum AvatarOwnClipStore {
         guard extents.contains(ext) else { throw AvatarOwnClipError.format }
 
         let asset = AVURLAsset(url: source)
+        guard asset.isPlayable else { throw AvatarOwnClipError.format }
         guard let track = asset.tracks(withMediaType: .video).first,
               let desc = track.formatDescriptions.first else { throw AvatarOwnClipError.format }
         let code = fourCC(CMFormatDescriptionGetMediaSubType(desc as! CMFormatDescription))
@@ -124,8 +125,13 @@ enum AvatarOwnClipStore {
 
         let fm = FileManager.default
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        // 先拷到同目录临时文件，成功后再换掉旧文件：copy 失败不会把原来的 clip 删丢。
+        let name = baseName(slot) + "." + ext
+        let tmp = dir.appendingPathComponent(name + ".tmp")
+        if fm.fileExists(atPath: tmp.path) { try? fm.removeItem(at: tmp) }
+        try fm.copyItem(at: source, to: tmp)
         remove(slot)
-        try fm.copyItem(at: source, to: dir.appendingPathComponent(baseName(slot) + "." + ext))
+        try fm.moveItem(at: tmp, to: dir.appendingPathComponent(name))
         NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
     }
 
@@ -218,7 +224,7 @@ struct AvatarStudioView: View {
         .onAppear { reload() }
         .photosPicker(isPresented: $showPhotoPicker, selection: $photoItem, matching: .videos)
         .onChange(of: photoItem) { item in
-            guard let item, let slot = photoSlot else { return }
+            guard let item, let slot = photoSlot, !importing else { return }
             Task { await importPicked(item, slot: slot) }
         }
         .fileImporter(isPresented: $showFileImporter,
@@ -227,6 +233,7 @@ struct AvatarStudioView: View {
             guard let slot = fileSlot else { return }
             switch result {
             case .success(let urls):
+                fileSlot = nil
                 if let url = urls.first { Task { await importFile(url, slot: slot) } }
             case .failure(let error):
                 errorMessage = error.localizedDescription
@@ -294,6 +301,7 @@ struct AvatarStudioView: View {
         defer {
             importing = false
             photoItem = nil
+            if photoSlot == slot { photoSlot = nil }
         }
         do {
             guard let movie = try await item.loadTransferable(type: AvatarOwnClipMovie.self) else {

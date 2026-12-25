@@ -160,6 +160,10 @@ extension AIChatView {
         #endif
         let display = SessionModelDisplay(store: configStore, draftGroupId: vm.initialGroupId, draftEntryId: vm.draftEntryId)
         let resolved = display.resolvedDetail(for: vm.sessionId)
+        let entry = vm.resolveCurrentEntry()
+        let hasBindingNow = vm.sessionId != nil && configStore.binding(for: vm.sessionId!) != nil
+        let quotaLow = (hasBindingNow || !configStore.instances.isEmpty)
+            && ModelQuotaStatusDot.isLow(instanceId: entry?.providerInstanceId, modelId: entry?.baseModel.id)
         let sessionTitle: String? = (titlePillSession?.title?.trimmingCharacters(in: .whitespacesAndNewlines))
             .flatMap { $0.isEmpty ? nil : $0 }
         return NavTitleKey(
@@ -170,8 +174,9 @@ extension AIChatView {
             isGroupBound: display.isGroupBound(for: vm.sessionId),
             speedBadge: displayedSpeedTier,
             resolvedText: resolved.map { "\($0.providerLabel) · \($0.modelName)" },
-            hasBinding: vm.sessionId != nil && configStore.binding(for: vm.sessionId!) != nil,
+            hasBinding: hasBindingNow,
             hasProviders: !configStore.instances.isEmpty,
+            quotaLow: quotaLow,
             showThinkingBadge: !vm.availableThinkingLevels.isEmpty
                 && (vm.currentThinkingLevel.isEnabled || vm.currentModelSupportsReasoning),
             thinkingLevelName: vm.currentThinkingLevel.displayName,
