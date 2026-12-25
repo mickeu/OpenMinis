@@ -770,7 +770,7 @@ struct BackupSettingsView: View {
             // Says what the name is FOR — the whole point is the filename —
             // and how to get back to the default, which an empty field does
             // not otherwise advertise.
-            Text("Used to identify this device in backup filenames and in the iCloud sync device list. Leave empty to use “\(DeviceIdentity.automaticName)”.")
+            Text("Used to identify this device in backup filenames. Leave empty to use “\(DeviceIdentity.automaticName)”.")
         }
         // Seeded in onAppear rather than defaulted, so reopening the screen
         // shows what is actually stored instead of an empty field over a set

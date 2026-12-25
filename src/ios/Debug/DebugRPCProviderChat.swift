@@ -1629,7 +1629,7 @@ enum DebugRPCChat {
         let id = try require(params["sessionId"] as? String, "sessionId")
         let raw = try require(params["state"] as? String, "state")
         guard let state = SessionBadgeState(rawValue: raw) else {
-            throw DebugRPCErr(-32602, "Unknown state '\(raw)'. Known: paused, iCloudSyncing, unread")
+            throw DebugRPCErr(-32602, "Unknown state '\(raw)'. Known: paused, unread")
         }
         let ageHours = (params["ageHours"] as? Double) ?? 0
         let enteredAt = Date().addingTimeInterval(-ageHours * 3600)

@@ -4,20 +4,12 @@ import Security
 private let logger = AppLogger(category: "DeviceIdentity")
 
 /// Stable device identity persisted in Keychain (survives app reinstall).
-/// Used for per-device CKRecordZone naming in iCloud sync.
 enum DeviceIdentity {
     private static let keychainService = "com.openminis.app.device"
     private static let keychainAccount = "deviceId"
     /// [T-icloud-device-retire-old-id] Last id this install used (UserDefaults
     /// outlives the ThisDeviceOnly keychain item across reinstalls).
     private static let previousIdKey = "deviceIdentity.previousId"
-    /// An id that was replaced and still needs its cloud record retired.
-    private static let retiredIdKey = "deviceIdentity.retiredId"
-    static func takeRetiredDeviceId() -> String? {
-        let v = UserDefaults.standard.string(forKey: retiredIdKey)
-        if v != nil { UserDefaults.standard.removeObject(forKey: retiredIdKey) }
-        return v
-    }
 
     /// Stable UUID for this device, persisted in Keychain.
     ///
@@ -26,16 +18,10 @@ enum DeviceIdentity {
     /// zero-length or whitespace-only item decodes to `Optional("")` — non-nil, so
     /// the old `if let` accepted it and skipped UUID generation entirely.
     ///
-    /// That empty id then flowed straight into
-    /// `CKRecord.ID(recordName: DeviceIdentity.deviceId, …)` in
-    /// the sync record writer, which is the ONE CKRecord.ID
-    /// construction site with neither a pre-check nor an ObjC try/catch. CloudKit
-    /// raises NSInvalidArgumentException on an empty recordName, and an ObjC
-    /// exception crossing Swift frames is uncatchable — it reaches objc_terminate
-    /// and aborts. Field signature: SIGABRT on the main thread right after
-    /// foregrounding (the 180s foreground sync timer and the CloudKit
-    /// accountChange handler both call queueDeviceRecord from a @MainActor Task),
-    /// and it stopped when the user turned iCloud sync off.
+    /// That empty id then flowed straight into consumers that assume a
+    /// non-empty identifier; the blank form used to raise an uncatchable ObjC
+    /// exception (field signature: SIGABRT on the main thread right after
+    /// foregrounding).
     ///
     /// Trimming before the emptiness test matters: a stray newline written by an
     /// older build (or a partially-restored Keychain item) yields a name that is
@@ -46,7 +32,7 @@ enum DeviceIdentity {
     /// The old `static let` conflated "the Keychain has no id" with "the Keychain
     /// could not be read right now", and those have opposite correct responses.
     /// After a reboot iOS can relaunch this app in the background BEFORE first
-    /// unlock (BGTask / CloudKit push / location session). The item is stored
+    /// unlock (BGTask / location session). The item is stored
     /// `AfterFirstUnlockThisDeviceOnly`, so in that window `SecItemCopyMatching`
     /// returns `errSecInteractionNotAllowed` (-25308) rather than
     /// `errSecItemNotFound`. The old code read that as "nothing stored", minted a
@@ -54,11 +40,8 @@ enum DeviceIdentity {
     /// OVERWROTE the real identity. A `static let` then froze the wrong value for
     /// the whole process lifetime.
     ///
-    /// The consequence is not cosmetic: `zoneName` is `"device-\(deviceId)"`, so a
-    /// rotated id points the engine at a brand-new, empty CKRecordZone. The
-    /// device's real zone is orphaned, `queueDeviceRecord` registers a duplicate
-    /// device, and every `$0.id != DeviceIdentity.deviceId` filter in
-    /// the sync engine would treat this device's own records as a peer's.
+    /// The consequence is not cosmetic: a rotated id would silently orphan
+    /// whatever was stored under the old one.
     ///
     /// So: only mint-and-persist when the Keychain positively reports the item is
     /// absent. When it is merely unreadable, return an ephemeral id WITHOUT
@@ -84,28 +67,18 @@ enum DeviceIdentity {
             }
             // [T-ios-deviceid-blank-ckrecordid-crash] Stored but blank/corrupt: a
             // zero-length or whitespace-only payload decodes to a non-nil String,
-            // so it used to pass an `if let` and reach
-            // `CKRecord.ID(recordName:)`, which raises an uncatchable ObjC
-            // NSInvalidArgumentException on an empty name. Regenerate; trimming
-            // before the test is what makes a stray "\n" from an older build
-            // regenerate too instead of being stored as an id.
+            // so it used to pass an `if let`. Regenerate; trimming before the
+            // test is what makes a stray "\n" from an older build regenerate too
+            // instead of being stored as an id.
             fallthrough
         case .absent:
             let newId = UUID().uuidString
             writeKeychain(newId)
             lock.lock(); _cachedDeviceId = newId; lock.unlock()
-            // [T-icloud-device-retire-old-id] The keychain item is ThisDeviceOnly
-            // and dies with an uninstall, so a reinstall lands here and mints a
-            // fresh id — leaving the OLD SyncDeviceV2 record on every peer as a
-            // permanent ghost (nothing ever deleted it). Remember ids in
-            // UserDefaults, which survives what the keychain item does not, so
-            let prev = UserDefaults.standard.string(forKey: previousIdKey)
-            if let prev, prev != newId, !prev.hasPrefix("provisional-") {
-                UserDefaults.standard.set(prev, forKey: retiredIdKey)
-                logger.info("[DeviceIdentity] minted new deviceId; previous \(prev.prefix(8)) queued for retirement")
-            } else {
-                logger.info("[DeviceIdentity] minted new deviceId (keychain reported the item absent)")
-            }
+            // The keychain item is ThisDeviceOnly and dies with an uninstall, so a
+            // reinstall lands here and mints a fresh id. Remember ids in
+            // UserDefaults, which survives what the keychain item does not.
+            logger.info("[DeviceIdentity] minted new deviceId (keychain reported the item absent)")
             UserDefaults.standard.set(newId, forKey: previousIdKey)
             return newId
         case .unreadable(let status):
@@ -338,11 +311,6 @@ enum DeviceIdentity {
     }
     #endif
 
-    /// CKRecordZone name for this device.
-    static var zoneName: String {
-        "device-\(deviceId)"
-    }
-
     /// OS version string (e.g. "18.3.2").
     static var osVersion: String {
         DeviceInfo.systemVersion
@@ -422,7 +390,7 @@ enum DeviceIdentity {
 //
 // After a reboot iOS can start Minis in the background BEFORE the user first
 // unlocks the device (a location session, a Live Activity, a BGTask, a
-// CloudKit push). Until that first unlock, files with the default protection
+// Until that first unlock, files with the default protection
 // class cannot be read (`fileExists` still says true), Keychain items stored
 // AfterFirstUnlock answer errSecInteractionNotAllowed (-25308), and
 // UserDefaults answers as if nothing were stored. The process then goes on

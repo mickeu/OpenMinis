@@ -611,10 +611,8 @@ struct SessionRow: View, Equatable {
     private func badgeCircle(for state: SessionBadgeState) -> some View {
         switch state {
         case .paused:
-            // Pause glyph (⏸), orange to distinguish from the blue iCloud badge.
+            // Pause glyph (⏸), orange.
             badgeCircle(icon: "pause.fill", color: .orange, iconSize: 8)
-        case .iCloudSyncing:
-            badgeCircle(icon: "icloud.fill", color: .blue, iconSize: 7)
         case .unread:
             // [T-ios-session-unread-badge] `.unread` renders as a separate
             // top-trailing red dot (see the .topTrailing overlay), never through

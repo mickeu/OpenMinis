@@ -587,7 +587,7 @@ enum DebugMethodRegistry {
             description: "Inject a session badge (paused/…) with a back-dated entry stamp — exercises the group-card 24h freshness filter.",
             params: [
                 ParamSpec(name: "sessionId", type: "string", required: true, default: nil, description: "Session id"),
-                ParamSpec(name: "state", type: "string", required: true, default: nil, description: "paused | iCloudSyncing | unread"),
+                ParamSpec(name: "state", type: "string", required: true, default: nil, description: "paused | unread"),
                 ParamSpec(name: "ageHours", type: "number", required: false, default: "0", description: "How long ago the state was entered"),
             ],
             returns: "{sessionId, state, ageHours}",
