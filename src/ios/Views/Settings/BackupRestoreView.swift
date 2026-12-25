@@ -1,5 +1,8 @@
 import SwiftUI
 import UniformTypeIdentifiers
+#if os(iOS)
+import UIKit
+#endif
 
 private let logger = AppLogger(category: "Backup")
 
@@ -100,16 +103,25 @@ struct BackupRestoreView: View {
         }
         .modifier(StandaloneTitle(title: AppLocalized("Restore"),
                                  active: !embedded))
-        .fileImporter(isPresented: $showPicker,
-                      allowedContentTypes: [BackupDelivery.contentType, .data],
-                      allowsMultipleSelection: false) { result in
-            endPickAssertion()
-            switch result {
-            case .success(let urls):
-                if let url = urls.first { load(url) }
-            case .failure(let error):
-                errorText = error.localizedDescription
+        // 自签环境：SwiftUI 的 .fileImporter 用 asCopy=false（书签就地访问）呈现选择器。
+        // 选 Minis 自己 FileProvider 域里的文件时，书签串解析被拒（NSCocoaErrorDomain 257），
+        // UIKit 把空 URL 数组交给 delegate，completion 永远等不到结果——点文件毫无反应。
+        // 直接用 UIKit 的 asCopy=true 构造，系统把副本放进本 app 沙盒，不走书签。
+        .sheet(isPresented: $showPicker) {
+            #if os(iOS)
+            BackupDocumentPicker(contentTypes: [BackupDelivery.contentType, .data]) { result in
+                endPickAssertion()
+                showPicker = false
+                switch result {
+                case .success(let url):
+                    load(url)
+                case .failure(let error):
+                    errorText = error.localizedDescription
+                }
             }
+            #else
+            EmptyView()
+            #endif
         }
         .sheet(isPresented: $showServerPicker) {
             ServerRestorePickerSheet { url in
@@ -1791,3 +1803,45 @@ enum RestoreProvidersFooter: Equatable {
         }
     }
 }
+
+#if os(iOS)
+/// 备份包选择器：`asCopy = true` 的 `UIDocumentPickerViewController`。
+///
+/// SwiftUI 的 `.fileImporter` 以 asCopy = false 呈现（选中的文件按书签原地访问）。
+/// 自签环境里选 Minis 自己 FileProvider 域中的文件时书签串解析被拒
+/// （NSCocoaErrorDomain 257），UIKit 只把空 URL 数组交给 delegate，回调永远等不到结果。
+/// asCopy = true 时系统直接把副本放进本 app 沙盒并返回临时 URL，不走书签。
+private struct BackupDocumentPicker: UIViewControllerRepresentable {
+    let contentTypes: [UTType]
+    let onResult: (Result<URL, Error>) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onResult: onResult) }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: true)
+        picker.allowsMultipleSelection = false
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let onResult: (Result<URL, Error>) -> Void
+
+        init(onResult: @escaping (Result<URL, Error>) -> Void) { self.onResult = onResult }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            guard let url = urls.first else {
+                onResult(.failure(CocoaError(.fileReadUnknown)))
+                return
+            }
+            onResult(.success(url))
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onResult(.failure(CocoaError(.userCancelled)))
+        }
+    }
+}
+#endif
