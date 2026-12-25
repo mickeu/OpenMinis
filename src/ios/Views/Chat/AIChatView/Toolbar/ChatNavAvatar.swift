@@ -32,6 +32,9 @@ struct ChatNavAvatar: View {
     @State private var mood: AvatarMood = .idle
     @State private var moodImage: UIImage?
     @State private var motionURL: URL?
+    /// 视频文件的 mtime+size 戳：own 文件路径固定（own.mp4 / own-<mood>.mp4），
+    /// 替换内容后 URL 不变，必须靠它让 SwiftUI 重建 AvatarMotionView（否则播放器不重载）。
+    @State private var motionKey: String = ""
     @State private var happyUntil = Date.distantPast
 
     /// nanoMuse 的 `NanoMuseTones.disc`（浅 #F1EFEB；暗色用深灰）。
@@ -61,7 +64,7 @@ struct ChatNavAvatar: View {
                 Group {
                     if let motionURL {
                         AvatarMotionView(url: motionURL)
-                            .id("motion-" + mood.rawValue)
+                            .id("motion-" + mood.rawValue + "-" + motionKey)
                     } else if let moodImage {
                         Image(uiImage: moodImage)
                             .resizable()
@@ -140,9 +143,11 @@ struct ChatNavAvatar: View {
         let resolved: AvatarMood = (next != .idle && video == nil && image == nil) ? .idle : next
         let finalVideo = resolved == next ? video : AvatarAutoLook.motionVideo(.idle)
         let finalImage: UIImage? = resolved == next ? image : nil
+        let finalKey = Self.fileStamp(finalVideo)
         let apply = {
             self.mood = resolved
             self.motionURL = finalVideo
+            self.motionKey = finalKey
             self.moodImage = finalImage
         }
         if animated {
@@ -150,6 +155,15 @@ struct ChatNavAvatar: View {
         } else {
             apply()
         }
+    }
+
+    /// 文件戳（mtime + size）：内容被替换（同路径重写）时它变，视图 id 跟着变。
+    private static func fileStamp(_ url: URL?) -> String {
+        guard let url else { return "" }
+        let attr = try? FileManager.default.attributesOfItem(atPath: url.path)
+        let mtime = (attr?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        let size = (attr?[.size] as? NSNumber)?.intValue ?? 0
+        return "\(mtime)-\(size)"
     }
 
     /// nanoMuse 的静图呼吸（`NanoMuseFaces.swift:470-495` 的 animatesStill）：
