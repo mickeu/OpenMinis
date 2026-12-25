@@ -231,11 +231,11 @@ final class AvatarAutoLook: ObservableObject {
                 st.lastChangeAt = Date()
                 st.lastPrompt = slot.theme
                 saveState(st)
-                // [T-avatar-video-endpoint] 预留：有 video_output 模型就画 4 段循环短视频
-                //（idle/working/waiting/happy）。当前 imageToVideo 未接实现、会抛
-                // .notImplemented 被静默忽略；没有 video_output 模型时直接返回。
-                await Self.animateMoodsIfAvailable()
                 MinisToast.show(AppLocalized("Changed look"))
+                // [T-avatar-video-endpoint] 有 video_output 模型时再画 4 段循环短视频
+                //（idle/working/waiting/happy）。每段要上传+轮询（可能数分钟），放到独立 Task 里，
+                // 不阻塞换装完成提示、也不让 isWorking 卡住；没配 video_output 模型时直接返回。
+                Task { await Self.animateMoodsIfAvailable() }
             } catch {
                 lastError = error.localizedDescription
                 var st = loadState()
@@ -376,9 +376,9 @@ final class AvatarAutoLook: ObservableObject {
             + "and the motion loops naturally with the character back in its starting pose at the end."
     }
 
-    /// 端点预留：`AvatarVideoEndpoint.current == nil` 时什么都不做。
-    /// 有 video_output 模型时，为 4 个会动的 mood 逐段生成 `motion/<mood>.mp4`；
-    /// 当前实现未接，`imageToVideo` 抛错被 `try?` 吞掉 → 与「无视频」等价。
+    /// agent loop 里配了 video_output 模型（`AvatarVideoEndpoint.current != nil`）时，
+    /// 才为 4 个会动的 mood 逐段调 DashScope 图生视频，写入 `motion/<mood>.mp4`（会消耗该模型的额度）；
+    /// 没配就什么都不做。失败的单段被 `try?` 跳过，不影响其余段。
     private static func animateMoodsIfAvailable() async {
         guard let endpoint = AvatarVideoEndpoint.current else { return }
         let motionDir = studioDir.appendingPathComponent("motion", isDirectory: true)
