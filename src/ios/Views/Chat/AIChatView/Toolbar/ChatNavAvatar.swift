@@ -33,7 +33,7 @@ struct ChatNavAvatar: View {
     @State private var mood: AvatarMood = .idle
     @State private var moodImage: UIImage?
     @State private var motionURL: URL?
-    /// 视频文件的 mtime+size 戳：own 文件路径固定（own.mp4 / own-<mood>.mp4），
+    /// 视频文件的 mtime+size 戳：自传文件路径固定（own-<mood>.mp4；默认与待命共用 own-idle），
     /// 替换内容后 URL 不变，必须靠它让 SwiftUI 重建 AvatarMotionView（否则播放器不重载）。
     @State private var motionKey: String = ""
     /// 每次 `.avatarMoodsChanged` 自增：即使新文件 mtime+size 与旧文件恰好相同，也能让播放器重建。
@@ -113,7 +113,7 @@ struct ChatNavAvatar: View {
             AvatarAutoLook.shared.checkIfNeeded()
         }
         .onReceive(Self.second) { _ in
-            // 正在播的视频文件被外部删掉（例如「文件」App 删了 motion/own.mp4）：
+            // 正在播的视频文件被外部删掉（例如「文件」App 删了 motion/own-idle.mp4）：
             // 每秒对一次存在性，失效就立刻重算（回落到默认视频 / 静图）。
             if let u = motionURL, !FileManager.default.fileExists(atPath: u.path) {
                 refreshMood(animated: true)
