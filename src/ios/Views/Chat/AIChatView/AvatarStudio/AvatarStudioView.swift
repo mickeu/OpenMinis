@@ -132,12 +132,28 @@ enum AvatarOwnClipStore {
 
         let fm = FileManager.default
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        // 先拷到同目录临时文件，成功后再换掉旧文件：copy 失败不会把原来的 clip 删丢。
+        // 可回滚替换：先拷临时文件 → 旧文件挪去备份 → 新文件挪到位 → 成功才删备份；
+        // 任何一步失败都把旧文件还原，不会把用户原来的 clip 弄丢。
         let name = baseName(slot) + "." + ext
+        let dst = dir.appendingPathComponent(name)
         let tmp = dir.appendingPathComponent(name + "." + UUID().uuidString + ".tmp")
         try fm.copyItem(at: source, to: tmp)
-        remove(slot)
-        try fm.moveItem(at: tmp, to: dir.appendingPathComponent(name))
+        let backup = dir.appendingPathComponent(name + "." + UUID().uuidString + ".bak")
+        let hadOld = fm.fileExists(atPath: dst.path)
+        if hadOld { try fm.moveItem(at: dst, to: backup) }
+        do {
+            try fm.moveItem(at: tmp, to: dst)
+        } catch {
+            if hadOld { try? fm.moveItem(at: backup, to: dst) }
+            try? fm.removeItem(at: tmp)
+            throw error
+        }
+        if hadOld { try? fm.removeItem(at: backup) }
+        // 旧文件若是别的扩展名（例如 old own.mov → new own.mp4），一并清掉
+        for other in extents where other != ext {
+            let url = dir.appendingPathComponent(baseName(slot) + "." + other)
+            if fm.fileExists(atPath: url.path) { try? fm.removeItem(at: url) }
+        }
         NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
     }
 
