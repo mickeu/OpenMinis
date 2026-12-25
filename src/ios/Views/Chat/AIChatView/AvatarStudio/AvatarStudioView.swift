@@ -6,7 +6,7 @@
 //  6 个槽位：默认（与待命 Idle 共用一套，落同一份 `own-idle`）+ 5 个 mood（idle / working / waiting / happy / error）。
 //  规则同 nanoMuse：MP4 / MOV / M4V、H.264 或 HEVC、≤ 15 秒、≤ 30 MB、静音循环播放。
 //  文件只落本机 `memory/AvatarStudio/motion/own-<mood>.{mp4,mov}`，
-//  不上云、不同步；查找顺序见 AvatarAutoLook.motionVideo（own-<mood> → 自动生成 → 内置）。
+//  不上云、不同步；查找顺序见 AvatarAutoLook.motionVideo（own-<mood> → 内置）。
 //
 
 import AVFoundation
