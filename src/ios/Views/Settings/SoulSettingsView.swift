@@ -131,7 +131,7 @@ struct SoulSettingsView: View {
     // the visual width of every other section on the page.
     private var previewCard: some View {
         HStack(alignment: .center, spacing: 12) {
-            SoulIconView(icon: icon, size: SoulIconImage.renderPoints)
+            SoulPreviewAvatar(icon: icon)
                 .frame(width: 44, height: 44)
                 .frame(width: 52, height: 52)
                 .background(Circle().fill(Color.secondary.opacity(0.12)))
@@ -272,5 +272,36 @@ struct SoulSettingsView: View {
 
     private final class LoadedFileRef: ObservableObject {
         var value: SoulFile = SoulFile(metadata: .default, body: "")
+    }
+}
+
+
+/// 灵魂页预览用的只读头像：媒体优先级与会话页大头像 `ChatNavAvatar` 相同（待命态）——
+/// 自传槽位视频（own-idle → idle）→ 自动换装 idle 图 → 内置 HEVC 动画 → 内置静图 → soul.icon。
+private struct SoulPreviewAvatar: View {
+    let icon: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var moodGeneration = 0
+
+    var body: some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .avatarMoodsChanged)) { _ in
+                moodGeneration &+= 1
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let video = AvatarAutoLook.motionVideo(.idle) {
+            AvatarMotionView(url: video).id("motion-\(moodGeneration)")
+        } else if let image = AvatarAutoLook.moodImage(.idle) {
+            Image(uiImage: image).resizable().scaledToFit()
+        } else if !reduceMotion, let video = AvatarAutoLook.bundledMotionVideo(.idle) {
+            AvatarMotionView(url: video).id("bundled-\(moodGeneration)")
+        } else if let image = AvatarAutoLook.bundledMoodImage(.idle) {
+            Image(uiImage: image).resizable().scaledToFit()
+        } else {
+            SoulIconView(icon: icon, size: SoulIconImage.renderPoints)
+        }
     }
 }
