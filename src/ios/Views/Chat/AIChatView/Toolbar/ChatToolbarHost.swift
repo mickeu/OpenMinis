@@ -91,6 +91,8 @@ private struct EquatableByValue<Key: Equatable, Content: View>: View, Equatable 
 /// re-set (items shifting under the user's finger → mis-taps).
 struct NavTitleKey: Equatable {
     let modelName: String
+    /// [T-codex-fast-mode] Bolt badge before the model name while a faster tier applies.
+    let speedBadge: SpeedTier
     let hasBinding: Bool
     let hasProviders: Bool
     /// [T-navbar-model-leading] 左上的模型控件会画配额点：低配额是显示输入，必须进门控。
@@ -180,6 +182,7 @@ struct ChatToolbarHost<Leading: View, Trailing: View>: View, Equatable {
             if lhs.key.navTitle != rhs.key.navTitle {
                 let l = lhs.key.navTitle, r = rhs.key.navTitle
                 if l.modelName != r.modelName { diffs.append("modelName") }
+                if l.speedBadge != r.speedBadge { diffs.append("speedBadge") }
                 if l.hasBinding != r.hasBinding { diffs.append("hasBinding") }
                 if l.hasProviders != r.hasProviders { diffs.append("hasProviders") }
                 if l.quotaLow != r.quotaLow { diffs.append("quotaLow") }

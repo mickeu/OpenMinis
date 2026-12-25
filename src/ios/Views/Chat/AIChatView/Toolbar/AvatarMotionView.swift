@@ -33,6 +33,24 @@ struct AvatarMotionView: UIViewRepresentable {
         private var queue: AVQueuePlayer?
         private var looper: AVPlayerLooper?
         private var currentURL: URL?
+        private var foregroundObserver: NSObjectProtocol?
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            // 切后台再回来 AVPlayer 不会自己续播：回前台时补一次 play()。
+            foregroundObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                guard let self, let q = self.queue, q.timeControlStatus != .playing else { return }
+                q.play()
+            }
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        deinit {
+            if let o = foregroundObserver { NotificationCenter.default.removeObserver(o) }
+        }
 
         override class var layerClass: AnyClass { AVPlayerLayer.self }
         private var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }

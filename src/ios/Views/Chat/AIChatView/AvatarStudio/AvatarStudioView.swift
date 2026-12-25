@@ -69,6 +69,7 @@ enum AvatarOwnClipError: LocalizedError {
     }
 }
 
+@MainActor
 enum AvatarOwnClipStore {
     static let maxSeconds: Double = 15
     static let maxBytes: Int64 = 30 * 1024 * 1024

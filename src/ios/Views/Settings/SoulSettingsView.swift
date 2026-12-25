@@ -24,6 +24,7 @@ struct SoulSettingsView: View {
     @State private var saveError: String? = nil
     @State private var showRestoreConfirm: Bool = false
     @StateObject private var loadedRef = LoadedFileRef()
+    @State private var didLoadOnce = false
     private static var langOptions: [(label: String, value: String)] {
         [
             (AppLocalized("Auto"), "auto"),
@@ -99,7 +100,13 @@ struct SoulSettingsView: View {
                     .disabled(!isDirty || isBodyOverLimit)
             }
         }
-        .onAppear(perform: reload)
+        // 只载入一次：从 Avatar Studio 等子页面返回时 onAppear 会再触发，不能把未保存的编辑冲掉。
+        .onAppear {
+            if !didLoadOnce {
+                didLoadOnce = true
+                reload()
+            }
+        }
         // Using .alert (not .confirmationDialog) so the dialog stays
         // centered on iPad / Mac. confirmationDialog without a source
         // rect renders as a popover anchored to the screen's top edge

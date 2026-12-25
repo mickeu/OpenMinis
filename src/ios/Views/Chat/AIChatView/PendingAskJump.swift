@@ -307,6 +307,13 @@ struct PendingAskJumpSlot: View {
     @ObservedObject private var registry = AgentJobRegistry.shared
     @ObservedObject private var dismissals = ScheduledBannerDismissals.shared
 
+    /// [T-avatar-bigface] 顶部大头像的高度：有定时任务胶囊时，浮钮要落到胶囊那一行
+    /// （胶囊在头像下方），不能再用固定的 6pt。
+    @AppStorage("minis.avatar.headerSize") private var headerSize: Double = ChatAvatarSize.extraLarge.rawValue
+    private var avatarRowHeight: CGFloat {
+        CGFloat((ChatAvatarSize(rawValue: headerSize) ?? .extraLarge).rawValue) + 10  // + 上下 padding 4+6
+    }
+
     /// ScheduledTaskBanner's own condition for showing the capsule.
     private var capsuleShown: Bool {
         guard let sessionId else { return false }
@@ -322,7 +329,7 @@ struct PendingAskJumpSlot: View {
             .frame(maxWidth: maxContentWidth ?? .infinity, alignment: .trailing)
             .padding(.horizontal, 12)
             // The capsule's row starts 6 pt down (ScheduledTaskBanner.card).
-            .padding(.top, capsuleShown ? 6 : bannersHeight + 6)
+            .padding(.top, capsuleShown ? avatarRowHeight + 6 : bannersHeight + 6)
             .frame(maxWidth: .infinity, alignment: .top)
             .animation(.easeInOut(duration: 0.2), value: capsuleShown)
             .capsuleProtectedFrame("pendingAskButton")

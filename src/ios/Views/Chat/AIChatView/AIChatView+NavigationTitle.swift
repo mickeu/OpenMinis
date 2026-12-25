@@ -48,6 +48,15 @@ extension AIChatView {
                     ModelQuotaStatusDot(isAuthed: isAuthed,
                                         instanceId: currentEntry?.providerInstanceId,
                                         modelId: currentEntry?.baseModel.id)
+                    // [T-codex-speed-icons] 单色闪电：轮廓=Fast，实心=Ultrafast（原 titleView 的档位徽标）
+                    if let symbol = displayedSpeedTier.badgeSymbol {
+                        Image(systemName: symbol)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 9)
+                            .foregroundStyle(Color.orange)
+                            .accessibilityLabel(Text(verbatim: displayedSpeedTier.title))
+                    }
                     Text(modelName)
                         .font(.caption)
                         .foregroundStyle(ChatColors.primaryText)
@@ -195,6 +204,7 @@ extension AIChatView {
             && ModelQuotaStatusDot.isLow(instanceId: entry?.providerInstanceId, modelId: entry?.baseModel.id)
         return NavTitleKey(
             modelName: display.displayName(for: vm.sessionId),
+            speedBadge: displayedSpeedTier,
             hasBinding: hasBindingNow,
             hasProviders: !configStore.instances.isEmpty,
             quotaLow: quotaLow,
