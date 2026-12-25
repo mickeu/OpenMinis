@@ -205,7 +205,6 @@ final class SkillStore: ObservableObject {
         createTables()
         loadSkills()
         installBundledSkills()
-        migrateMarkBundledSkillsDirty()
     }
 
     deinit {
@@ -519,40 +518,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         _ = try? importSkill(content: Self.skillCreatorContent, source: .bundled)
     }
 
-    // MARK: - One-time Migration: re-sync skills with bundled files
-
-    /// On first launch after the bundle-sync update, mark all skills that have bundled files
-    /// (scripts, references, assets) as dirty so they get re-uploaded with the ZIP asset.
-    /// Without this, skills synced by the old code (SKILL.md only) would never re-sync.
-    private func migrateMarkBundledSkillsDirty() {
-        let key = "skillStore.didMigrateBundleSync"
-        // [FIX-261019-19] Before the first unlock the flag reads unset and the
-        // skill list is unread: running now would spend the one-time
-        // migration on nothing. Run it when protected data opens.
-        guard ProtectedDataGate.isAvailable else {
-            ProtectedDataGate.whenAvailable("skills bundle-sync migration") { [weak self] in
-                self?.loadSkills()
-                self?.migrateMarkBundledSkillsDirty()
-            }
-            return
-        }
-        guard !UserDefaults.standard.bool(forKey: key) else { return }
-        UserDefaults.standard.set(true, forKey: key)
-
-        var count = 0
-        for skill in skills {
-            let skillDir = skillsDir.appendingPathComponent(skill.id)
-            let bundledFiles = collectRelativePaths(in: skillDir)  // excludes SKILL.md
-            if !bundledFiles.isEmpty {
-                AppLogger(category: "SkillSync").info("[MIGRATE] '\(skill.name)' has \(bundledFiles.count) bundled files — marking dirty for re-sync")
-                count += 1
-            }
-        }
-        if count > 0 {
-            AppLogger(category: "SkillSync").info("[MIGRATE] Marked \(count) skills with bundled files for re-sync")
-        }
-    }
-
     // MARK: - YAML Frontmatter Parser
 
     nonisolated static let defaultSkillName = "Untitled Skill"
@@ -783,10 +748,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             skills.append(skill)
         }
 
-        // Mark dirty for iCloud sync only if content changed
-        if contentChanged {
-        }
-
         return skill
     }
 
@@ -894,7 +855,6 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             skills.append(skill)
         }
 
-        // Do NOT markDirty — this came from sync, avoid ping-pong
         return true
     }
 
@@ -1155,26 +1115,14 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         }
     }
 
-    /// Unconditionally mark this skill as dirty so the sync engine will
-    /// push it to iCloud on the next send, even if no fields changed.
-    /// Use this for skills that exist on disk (e.g. dropped in via shell)
-    /// but never went through markDirty and so were silently absent from
-    /// the sync queue.
-    func forceMarkDirty(_ skillId: String) {
-        guard skills.contains(where: { $0.id == skillId }) else { return }
-    }
-
     /// [T-ios-shell-created-skill-not-syncing] Reconcile a skill directory that
     /// exists on disk (`<skillsDir>/<id>/SKILL.md`) but has no skills.db row and
     /// is absent from the in-memory `skills` array — e.g. a skill created purely
     /// via the iSH shell (`mkdir /var/minis/skills/<id>` + write SKILL.md),
-    /// bypassing the import UI. Such orphans were registered into the DB by
-    /// `discoverNewSkillsOnDisk` at launch but never `markDirty`'d, so the
-    /// CloudKit upload builder found the row yet the dirty queue never carried
-    /// it — the skill silently never synced to other devices.
+    /// bypassing the import UI.
     ///
     /// Registers the orphan (parse frontmatter → DB row with `.session` source →
-    /// in-memory array) AND markDirty so it enters the upload queue. The
+    /// in-memory array). The
     /// directory name is the id (NOT a re-slugified name) so the `minis://` link
     /// keeps resolving. Idempotent: a no-op when the id is already loaded, and
     /// `dbInsertSkill`'s `ON CONFLICT` preserves `use_count`. Returns true if a
@@ -1209,8 +1157,7 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
                       isEnabled: true, installedAt: now, updatedAt: now)
         syncToRootfs(skill: skill, content: content)
         skills.append(skill)
-        // The whole point: enter the upload queue so this reaches CloudKit.
-        AppLogger(category: "SkillSync").info("[Reconcile] ingested orphan shell-created skill id=\(id) → markDirty for upload")
+        AppLogger(category: "SkillSync").info("[Reconcile] ingested orphan shell-created skill id=\(id)")
         return true
     }
 
@@ -1554,24 +1501,8 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         loadSkills()
     }
 
-    /// Rescan disk vs the previous in-memory snapshot, then markDirty
-    /// for every skill whose on-disk state diverged (new SKILL.md
-    /// appeared, contents changed, or the directory disappeared
-    /// entirely). Intended to be called from the debounced fakefs
-    /// notifier — a few seconds after iSH shell tools settle down.
-    ///
-    /// Unlike `reload()`, which only refreshes the in-memory list and
-    /// silently absorbs disk changes, this method drives v2 sync:
-    ///   • New SKILL.md on disk under <skillId>/ → INSERT into DB +
-    ///     markDirty(Skill, op:upsert).
-    ///   • Existing SKILL.md whose mtime is newer than the DB's
-    ///     `updated_at` → bump updated_at and markDirty.
-    ///   • DB row whose SKILL.md is gone from both the Library copy
-    ///     and the rootfs copy → dbDeleteSkill + markDirty op=delete.
-    ///   • Bundled file (non-SKILL.md content under <skillId>/) mtime
-    ///     newer than DB updated_at → bump + markDirty so the ZIP
-    ///     asset gets re-uploaded.
-    func rescanAndMarkChangedSkillsDirty() {
+    /// Reload skills from disk and bump `updatedAt` for any whose files changed.
+    func rescanSkillsFromDisk() {
         let syncLog = AppLogger(category: "SkillSync")
         // Snapshot the DB-side state before reloading so we can diff.
         var previousUpdatedAt: [String: Date] = [:]
@@ -1580,7 +1511,7 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         // reload() already detects new dirs (discoverNewSkillsOnDisk)
         // and drops orphans (the dbDeleteSkill branch inside loadSkills
         // when both Library and rootfs SKILL.md are missing). It just
-        // doesn't markDirty for any of it — we layer that on top here.
+        // does not bump updatedAt for any of it — we layer that on top here.
         let previousIds = Set(previousUpdatedAt.keys)
         loadSkills()
         let currentIds = Set(skills.map { $0.id })
@@ -1588,13 +1519,13 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         // Net new skills (likely "agent wrote SKILL.md to a fresh dir").
         let added = currentIds.subtracting(previousIds)
         for id in added {
-            syncLog.info("[SkillSync] fakefs rescan → markDirty upsert (new): id=\(id.prefix(8))")
+            syncLog.info("[SkillSync] fakefs rescan → new: id=\(id.prefix(8))")
         }
 
         // Removed skills (agent rm -rf'd the dir).
         let removed = previousIds.subtracting(currentIds)
         for id in removed {
-            syncLog.info("[SkillSync] fakefs rescan → markDirty delete (gone): id=\(id.prefix(8))")
+            syncLog.info("[SkillSync] fakefs rescan → gone: id=\(id.prefix(8))")
         }
 
         // Existing skills: check if anything inside the dir is newer
@@ -1619,13 +1550,13 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
                     version: skill.version,
                     updatedAt: latest
                 )
-                syncLog.info("[SkillSync] fakefs rescan → markDirty upsert (mtime newer): id=\(skill.id.prefix(8)) prev=\(prev) latest=\(latest)")
+                syncLog.info("[SkillSync] fakefs rescan → mtime newer: id=\(skill.id.prefix(8)) prev=\(prev) latest=\(latest)")
             }
         }
     }
 
     /// Walks the skill's directory and returns the latest mtime among
-    /// SKILL.md + bundled files. Used by rescanAndMarkChangedSkillsDirty
+    /// SKILL.md + bundled files. Used by rescanSkillsFromDisk
     /// to decide whether a v2 push is needed. Returns nil if the dir
     /// is empty or unreadable.
     private static func latestMtime(in dir: URL) -> Date? {
@@ -1794,10 +1725,7 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             guard !knownIds.contains(id) else { continue }
 
             // [T-ios-shell-created-skill-not-syncing] Reuse the shared reconcile
-            // so a disk-only skill (e.g. shell-created) is not just registered
-            // into the DB but also markDirty'd — the previous inline version
-            // ingested the row yet never queued it for CloudKit upload, so
-            // shell-created skills silently never synced.
+            // so a disk-only skill (e.g. shell-created) is registered into the DB.
             reconcileOrphanSkill(id: id)
         }
     }

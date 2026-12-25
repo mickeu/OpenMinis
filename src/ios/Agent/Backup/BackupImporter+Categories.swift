@@ -541,8 +541,7 @@ extension BackupImporter {
         }
         for rec in readJSONL(dataDir, base: "skills", as: SkillRecord.self) {
             // importSkillFromSync preserves the id and applies its own LWW,
-            // which is exactly Merge semantics; it also skips markDirty, so the
-            // rescan below stages the changes instead.
+            // which is exactly Merge semantics.
             // [T-skill-restore-untitled] Pass the name the backup recorded.
             // It is only consulted if parsing rec.body fails to yield one —
             // a skill whose SKILL.md has malformed frontmatter would otherwise
@@ -642,7 +641,7 @@ extension BackupImporter {
             // sync, exactly as a shell-created skill is picked up.
             let discovered = await MainActor.run { () -> Int in
                 let before = Set(SkillStore.shared.skills.map(\.id))
-                SkillStore.shared.rescanAndMarkChangedSkillsDirty()
+                SkillStore.shared.rescanSkillsFromDisk()
                 return Set(SkillStore.shared.skills.map(\.id)).subtracting(before).count
             }
             report.imported += discovered

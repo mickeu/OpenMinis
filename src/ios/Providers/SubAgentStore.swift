@@ -32,10 +32,7 @@ private let logger = AppLogger(category: "SubAgentStore")
 /// ## Shape
 ///
 /// Modelled on `EnvVarStore`: a `@MainActor` singleton over one atomic JSON
-/// file in `Library/MinisChat`, publishing its list, emitting per-item
-/// `markDirty` on every mutation. Sync is per-record (`SubAgentV3`) rather than
-/// whole-file, so two devices editing different agents merge as a natural union
-/// instead of one overwriting the other.
+/// file in `Library/MinisChat`, publishing its list on every mutation.
 @MainActor
 final class SubAgentStore: ObservableObject {
     static let shared = SubAgentStore()
@@ -198,10 +195,8 @@ final class SubAgentStore: ObservableObject {
         list.removeAll { $0.id == id }
         subAgents = SubAgentRoster.normalize(list)
         persist()
-        // [T-subagent-own-store] The row is really removed; the anti-resurrection
-        // guarantee is the tombstone that markDirty(op: "delete") writes, the
-        // same mechanism the provider V3 types use. Without it a fetchRecentV2
-        // racing ahead of the cloud delete would re-pull the live record and the
+        // [T-subagent-own-store] The row is really removed; the local deletion
+        // is recorded for the caller.
         // merger would re-insert the agent the user just deleted.
     }
 
@@ -244,8 +239,7 @@ final class SubAgentStore: ObservableObject {
         apply(SubAgentRoster.normalize(list), dirtyIds: touched)
     }
 
-    /// Replace the whole roster from an inbound sync merge, WITHOUT re-emitting
-    /// markDirty — the caller decides what to push back.
+    /// Replace the whole roster from an inbound merge.
     func applyMergedFromSync(_ roster: [SubAgentDefinition]) {
         guard !refusedWhileWaiting("sync merge") else { return }
         subAgents = SubAgentRoster.normalize(roster)

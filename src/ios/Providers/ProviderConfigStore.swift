@@ -265,7 +265,7 @@ final class ProviderConfigStore: ObservableObject {
     private(set) var db: ProviderConfigDB?
 
     /// Snapshot of the config the last time `save()` ran, used to diff
-    /// against the current `config` for per-record v3 markDirty emission.
+    /// against the current `config`.
     /// `nil` until the first save() runs after init.
     private var lastSavedSnapshot: ProviderConfig?
 
