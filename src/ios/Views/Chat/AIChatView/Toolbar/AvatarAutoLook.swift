@@ -115,8 +115,9 @@ final class AvatarAutoLook: ObservableObject {
                 + "Square composition. No text, no watermark, no border, one person only."
         case .working:
             return keepCharacter
-                + "It now wears over-ear headphones and sits typing on a small open laptop in front of it, "
-                + "focused and content, a faint glow from the screen on its face."
+                + "It now sits on a simple chair at a small desk, wearing over-ear headphones and typing on "
+                + "a small open laptop in front of it, focused and content, a faint glow from the screen on its face; "
+                + "keep the chair visible in frame."
         case .waiting:
             return keepCharacter
                 + "It now holds a small glowing crystal ball in both hands at chest height and gazes into it "
@@ -288,10 +289,15 @@ final class AvatarAutoLook: ObservableObject {
         } else {
             message["content"] = prompt
         }
+        // Gemini 的 generation_config 不认 n/size（会 400 Unknown name），只给
+        // aspect_ratio/image_size；OpenAI 兼容的吃 size/n。
+        let isGemini = ProviderConfigStore.shared.instance(for: entry.providerInstanceId)?.providerType == .gemini
+        let genConfig: [String: Any] = isGemini
+            ? ["aspect_ratio": "1:1", "image_size": "1K"]
+            : ["size": "1024x1024", "n": 1]
         let payload: [String: Any] = [
             "messages": [message],
-            "generation_config": ["aspect_ratio": "1:1", "image_size": "1K",
-                                  "size": "1024x1024", "n": 1]
+            "generation_config": genConfig
         ]
         let json = String(data: try JSONSerialization.data(withJSONObject: payload),
                           encoding: .utf8) ?? ""
