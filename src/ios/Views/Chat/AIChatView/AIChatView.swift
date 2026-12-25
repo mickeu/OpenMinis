@@ -1020,7 +1020,7 @@ struct AIChatView: View {
         // again - the trap HelperSheet's transcript page pins the same way
         // (T-agent-transcript-navbar-lost). A pushed chat shows it anyway.
         .toolbar(.visible, for: .navigationBar)
-        // [T-avatar-nav] 系统返回键让位给 ChatNavAvatar（ToolbarItem .topBarLeading）；
+        // [T-avatar-nav] 系统返回键让位给左上角的模型/思考控件（[T-navbar-model-leading]）；
         // 隐藏后 interactivePopGesture 会失效，交给 ChatInteractivePopEnabler 重新挂上。
         .navigationBarBackButtonHidden(true)
         .background(ChatInteractivePopEnabler())

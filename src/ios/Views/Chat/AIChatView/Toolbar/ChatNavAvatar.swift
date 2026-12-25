@@ -2,7 +2,7 @@
 //  ChatNavAvatar.swift
 //  Minis - chat page (AIChatView)
 //
-//  [T-avatar-nav] 会话页左上角的动态头像，占用原来系统返回键的位置：
+//  [T-avatar-nav] 会话页顶部居中的大头像（[T-avatar-bigface] ChatBigFaceHeader，44–76pt，默认 76）：
 //  - 点它改名（UIAlertController 写 SOUL.md 的 name，SoulStore.save → .soulMdChanged）
 //  - 显示两层换装结果（[T-avatar-autolook]）：
 //      look（时段造型）→ `soul.icon`（idle 待命图，透明底）
@@ -13,7 +13,7 @@
 //        happy   刚处理完 8 秒
 //        idle    默认，回退 soul.icon
 //    所有切图都走 spring 缩放 + 淡入过渡
-//  - 隐藏返回键后保留右滑返回：ChatInteractivePopEnabler 重挂
+//  - 隐藏系统返回键后恢复右滑返回（系统手势）：ChatInteractivePopEnabler 重挂
 //    interactivePopGestureRecognizer。
 //
 

@@ -74,6 +74,36 @@ extension AIChatView {
                     .fixedSize()
             }
         }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color.red.opacity(0.35 * fallbackPulseOpacity))
+        )
+        // 原 titleView 的锁屏保护：锁着的会话不露模型名、也不让点开模型/思考设置。
+        .blur(radius: titleIsVisuallyLocked ? 8 : 0)
+        .allowsHitTesting(!titleIsVisuallyLocked)
+        .animation(.easeInOut(duration: 0.15), value: titleIsVisuallyLocked)
+        .onChange(of: vm.fallbackTrigger) { _ in
+            // 3× pulse: fade in then out, repeated 3 times
+            fallbackPulseOpacity = 0
+            withAnimation(.easeInOut(duration: 0.35)) { fallbackPulseOpacity = 1 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                withAnimation(.easeInOut(duration: 0.35)) { fallbackPulseOpacity = 0 }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                withAnimation(.easeInOut(duration: 0.35)) { fallbackPulseOpacity = 1 }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.05) {
+                withAnimation(.easeInOut(duration: 0.35)) { fallbackPulseOpacity = 0 }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                withAnimation(.easeInOut(duration: 0.35)) { fallbackPulseOpacity = 1 }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.75) {
+                withAnimation(.easeInOut(duration: 0.35)) { fallbackPulseOpacity = 0 }
+            }
+        }
     }
 
     /// [T-ios-navbar-toolbar-host] Everything the toolbar DISPLAYS (principal
@@ -152,28 +182,19 @@ extension AIChatView {
     }
 
     /// [T-ios-navbar-principal-streaming-stability] Snapshot of everything
-    /// titleView displays — must stay in lockstep with titleView's reads
-    /// (see NavTitleKey doc). Cheap to compute per body pass.
+    /// the toolbar's leading model control displays — must stay in lockstep
+    /// with its reads (see NavTitleKey doc). Cheap to compute per body pass.
     private var navTitleKey: NavTitleKey {
         #if DEBUG
         NavbarEvalStats.toolbarPass += 1
         #endif
         let display = SessionModelDisplay(store: configStore, draftGroupId: vm.initialGroupId, draftEntryId: vm.draftEntryId)
-        let resolved = display.resolvedDetail(for: vm.sessionId)
         let entry = vm.resolveCurrentEntry()
         let hasBindingNow = vm.sessionId != nil && configStore.binding(for: vm.sessionId!) != nil
         let quotaLow = (hasBindingNow || !configStore.instances.isEmpty)
             && ModelQuotaStatusDot.isLow(instanceId: entry?.providerInstanceId, modelId: entry?.baseModel.id)
-        let sessionTitle: String? = (titlePillSession?.title?.trimmingCharacters(in: .whitespacesAndNewlines))
-            .flatMap { $0.isEmpty ? nil : $0 }
         return NavTitleKey(
-            sessionTitle: sessionTitle,
-            canEditTitle: titlePillSession != nil,
-            soulName: soulName,
             modelName: display.displayName(for: vm.sessionId),
-            isGroupBound: display.isGroupBound(for: vm.sessionId),
-            speedBadge: displayedSpeedTier,
-            resolvedText: resolved.map { "\($0.providerLabel) · \($0.modelName)" },
             hasBinding: hasBindingNow,
             hasProviders: !configStore.instances.isEmpty,
             quotaLow: quotaLow,
@@ -213,6 +234,11 @@ extension AIChatView {
         .onTapGesture {
             showThinkingLevelSheet = true
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(Text(AppLocalized("Thinking level", comment: "VoiceOver label for the thinking level button")))
+        .accessibilityValue(Text(level.displayName))
+        .accessibilityHint(Text(AppLocalized("Opens the thinking level picker", comment: "VoiceOver hint for the thinking level button")))
         .sheet(isPresented: $showThinkingLevelSheet) {
             ThinkingLevelSheetView(
                 currentLevel: level,

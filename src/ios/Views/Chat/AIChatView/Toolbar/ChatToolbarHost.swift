@@ -90,15 +90,7 @@ private struct EquatableByValue<Key: Equatable, Content: View>: View, Equatable 
 /// bar every tick, and UIKit refreshes the presented menu when bar items are
 /// re-set (items shifting under the user's finger → mis-taps).
 struct NavTitleKey: Equatable {
-    let sessionTitle: String?
-    let canEditTitle: Bool
-    let soulName: String
     let modelName: String
-    let isGroupBound: Bool
-    /// [T-codex-fast-mode] Bolt badge before the model name while a faster tier
-    /// applies. [T-codex-speed-tier] Tier, so Fast and Ultrafast differ.
-    let speedBadge: SpeedTier
-    let resolvedText: String?
     let hasBinding: Bool
     let hasProviders: Bool
     /// [T-navbar-model-leading] 左上的模型控件会画配额点：低配额是显示输入，必须进门控。
@@ -187,12 +179,7 @@ struct ChatToolbarHost<Leading: View, Trailing: View>: View, Equatable {
             var diffs: [String] = []
             if lhs.key.navTitle != rhs.key.navTitle {
                 let l = lhs.key.navTitle, r = rhs.key.navTitle
-                if l.sessionTitle != r.sessionTitle { diffs.append("sessionTitle") }
-                if l.canEditTitle != r.canEditTitle { diffs.append("canEditTitle") }
-                if l.soulName != r.soulName { diffs.append("soulName") }
                 if l.modelName != r.modelName { diffs.append("modelName") }
-                if l.isGroupBound != r.isGroupBound { diffs.append("isGroupBound") }
-                if l.resolvedText != r.resolvedText { diffs.append("resolvedText") }
                 if l.hasBinding != r.hasBinding { diffs.append("hasBinding") }
                 if l.hasProviders != r.hasProviders { diffs.append("hasProviders") }
                 if l.quotaLow != r.quotaLow { diffs.append("quotaLow") }
