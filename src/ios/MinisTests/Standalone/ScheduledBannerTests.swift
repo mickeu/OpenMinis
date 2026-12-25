@@ -202,7 +202,7 @@ let list = messageListV3Source()
 check("mounted in a top inset OUTSIDE NavBarStyleModifier (iOS 26 runs content behind the bar), first in topBanners",
       chat.contains(".modifier(NavBarStyleModifier(topSafeAreaInset: $topSafeAreaInset))\n        // [T-scheduled-banner]")
       && chat.contains(".safeAreaInset(edge: .top, spacing: 0) {\n            topBanners")
-      && chat.contains("VStack(spacing: 0) {\n            if let sid = vm.sessionId {\n                ScheduledTaskBanner(sessionId: sid)"))
+      && chat.contains("VStack(spacing: 0) {\n            // [T-avatar-bigface] 大头像贴在导航栏下方、内容区顶部居中（不带名字）。\n            ChatBigFaceHeader()\n            if let sid = vm.sessionId {\n                ScheduledTaskBanner(sessionId: sid)"))
 check("the top banners' measured height is passed to the list on iOS 26 only",
       chat.contains("extraTopInset: Self.listTopInset(forTopBanners: topBannersHeight)")
       && chat.contains("if #available(iOS 26, *) { return height }\n        return 0"))
