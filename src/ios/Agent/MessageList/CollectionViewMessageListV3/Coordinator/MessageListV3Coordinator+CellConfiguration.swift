@@ -143,6 +143,8 @@ extension CollectionViewMessageListV3.Coordinator {
                     .transaction { $0.disablesAnimations = true }
                     .environmentObject(vm)
                     .environment(\.chatSearchHighlights, vm.chatSearch.highlights)
+                    // 助手正文里的 minis:// 链接（MinisOpenURLHandler 兜底）按会话路由。
+                    .environment(\.chatSessionId, vm.sessionId)
                     // [FIX-261026-08] Tool capsules end short of a trailing
                     // preview thumbnail.
                     .environment(\.toolCapsuleCap, previewTuck.capsuleCap)

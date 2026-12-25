@@ -631,11 +631,26 @@ struct AsyncCacheURLImageTile: View {
 /// views forward URL taps up through this environment action.
 struct OpenMinisURLAction {
     var handler: (URL) -> OpenURLAction.Result
+    /// 环境缺省值（宿主没注入聊天页动作，如 V3 会话 cell）：交给回调方自行兜底。
+    var isPlaceholder: Bool
+
+    init(handler: @escaping (URL) -> OpenURLAction.Result) {
+        self.handler = handler
+        self.isPlaceholder = false
+    }
+
+    private init(placeholder: @escaping (URL) -> OpenURLAction.Result) {
+        self.handler = placeholder
+        self.isPlaceholder = true
+    }
+
+    static let environmentDefault = OpenMinisURLAction(placeholder: { _ in .systemAction })
+
     func callAsFunction(_ url: URL) -> OpenURLAction.Result { handler(url) }
 }
 
 private struct OpenMinisURLKey: EnvironmentKey {
-    static let defaultValue = OpenMinisURLAction { _ in .systemAction }
+    static let defaultValue = OpenMinisURLAction.environmentDefault
 }
 
 extension EnvironmentValues {
@@ -650,11 +665,21 @@ extension EnvironmentValues {
 /// own sheet @State (which would break presentation animations).
 struct MinisOpenURLHandler: ViewModifier {
     @Environment(\.openMinisURL) private var openMinisURL
+    @Environment(\.chatSessionId) private var chatSessionId
 
     func body(content: Content) -> some View {
         content
             .environment(\.openURL, OpenURLAction { url in
-                openMinisURL(url)
+                // 宿主没注入聊天页动作（如 V3 会话 cell 的独立 SwiftUI 层级）时，
+                // minis 链接不能交系统：自签版只注册 minisss（minis 归 TF/商店版），
+                // 交系统会跳错版或点了没反应 → 走 broker 交回聊天页处理。
+                if openMinisURL.isPlaceholder,
+                   let scheme = url.scheme?.lowercased(), scheme == "minis" || scheme == "minisss" {
+                    MinisOpenURLBroker.shared.offer(IncomingURLRouter.normalizeIncomingScheme(url),
+                                                    ownerSessionId: chatSessionId)
+                    return .handled
+                }
+                return openMinisURL(url)
             })
     }
 }

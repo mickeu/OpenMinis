@@ -431,7 +431,12 @@ final class AvatarAutoLook: ObservableObject {
         guard generation == animateGeneration, let endpoint = AvatarVideoEndpoint.current else { return }
         let motionDir = studioDir.appendingPathComponent("motion", isDirectory: true)
         try? FileManager.default.createDirectory(at: motionDir, withIntermediateDirectories: true)
-        for mood in [AvatarMood.idle, .working, .waiting, .happy] {
+        // 没有 image_input 模型时姿态图不随换装更新（保留上一套的旧图）：
+        // 只有 idle.png 是新造型，其余 mood 拿旧图当首帧会生成旧衣服的视频。
+        let videoMoods: [AvatarMood] = editableEntry() != nil
+            ? [AvatarMood.idle, .working, .waiting, .happy]
+            : [AvatarMood.idle]
+        for mood in videoMoods {
             guard generation == animateGeneration else { return }
             // 用户自己上传的 clip 永远优先显示（own-<mood> / own），自动生成的同 mood 会被遮住，
             // 不再白花一次付费图生视频。
