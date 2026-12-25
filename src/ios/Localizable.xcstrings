@@ -501967,6 +501967,28 @@
           }
         }
       }
+    },
+    "Long press to change the name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Long press to change the name"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "长按更改名字"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長按變更名字"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

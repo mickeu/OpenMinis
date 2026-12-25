@@ -3,7 +3,8 @@
 //  Minis - chat page (AIChatView)
 //
 //  [T-avatar-nav] 会话页顶部居中的大头像（[T-avatar-bigface] ChatBigFaceHeader，44–76pt，默认 76）：
-//  - 点它改名（UIAlertController 写 SOUL.md 的 name，SoulStore.save → .soulMdChanged）
+//  - 点它弹「头像工作室」sheet（6 槽位自传视频 + 头像大小）
+//  - 长按改名（UIAlertController 写 SOUL.md 的 name，SoulStore.save → .soulMdChanged）
 //  - 显示两层换装结果（[T-avatar-autolook]）：
 //      look（时段造型）→ `soul.icon`（idle 待命图，透明底）
 //      mood（状态姿态）→ `memory/AvatarStudio/moods/<mood>.png`
@@ -38,6 +39,7 @@ struct ChatNavAvatar: View {
     /// 每次 `.avatarMoodsChanged` 自增：即使新文件 mtime+size 与旧文件恰好相同，也能让播放器重建。
     @State private var moodGeneration: Int = 0
     @State private var happyUntil = Date.distantPast
+    @State private var showStudio = false
 
     /// nanoMuse 的 `NanoMuseTones.disc`（浅 #F1EFEB；暗色用深灰）。
     private static let discColor: Color = {
@@ -60,8 +62,7 @@ struct ChatNavAvatar: View {
     @State private var breath = false
 
     var body: some View {
-        Button(action: renameTapped) {
-            ZStack {
+        ZStack {
                 Circle().fill(Self.discColor)
                 Group {
                     if let motionURL {
@@ -89,9 +90,24 @@ struct ChatNavAvatar: View {
             .rotationEffect(.degrees(stillTilt))
             .offset(y: stillBob)
             .opacity(appeared ? 1 : 0)
+        .contentShape(Circle())
+        .onTapGesture { showStudio = true }
+        .onLongPressGesture(minimumDuration: 0.45) { renameTapped() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(AppLocalized("Avatar Studio"))
+        .accessibilityHint(AppLocalized("Long press to change the name"))
+        .accessibilityAction(named: Text(AppLocalized("Change name"))) { renameTapped() }
+        .sheet(isPresented: $showStudio) {
+            NavigationStack {
+                AvatarStudioView()
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button(AppLocalized("Done")) { showStudio = false }
+                        }
+                    }
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(AppLocalized("Change name"))
         .onAppear {
             reload()
             refreshMood(animated: false)
