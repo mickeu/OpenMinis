@@ -30,7 +30,7 @@
 			<string>Owner</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>com.openminis.jit.minisbak</string>
+				<string>com.openminis.app.minisbak</string>
 			</array>
 		</dict>
 	</array>
@@ -305,7 +305,7 @@
 			<key>UTTypeDescription</key>
 			<string>Minis Backup</string>
 			<key>UTTypeIdentifier</key>
-			<string>com.openminis.jit.minisbak</string>
+			<string>com.openminis.app.minisbak</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>
