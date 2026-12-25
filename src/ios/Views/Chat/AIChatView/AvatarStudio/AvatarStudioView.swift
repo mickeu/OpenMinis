@@ -134,8 +134,7 @@ enum AvatarOwnClipStore {
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         // 先拷到同目录临时文件，成功后再换掉旧文件：copy 失败不会把原来的 clip 删丢。
         let name = baseName(slot) + "." + ext
-        let tmp = dir.appendingPathComponent(name + ".tmp")
-        if fm.fileExists(atPath: tmp.path) { try? fm.removeItem(at: tmp) }
+        let tmp = dir.appendingPathComponent(name + "." + UUID().uuidString + ".tmp")
         try fm.copyItem(at: source, to: tmp)
         remove(slot)
         try fm.moveItem(at: tmp, to: dir.appendingPathComponent(name))
@@ -241,7 +240,8 @@ struct AvatarStudioView: View {
             switch result {
             case .success(let urls):
                 fileSlot = nil
-                if let url = urls.first { Task { await importFile(url, slot: slot) } }
+                guard !importing, let url = urls.first else { return }
+                Task { await importFile(url, slot: slot) }
             case .failure(let error):
                 errorMessage = error.localizedDescription
             }
@@ -271,6 +271,8 @@ struct AvatarStudioView: View {
             Button(AppLocalized("Files")) { chooseFromFiles(slot) }
                 .buttonStyle(.borderless)
         }
+        // 导入进行中整行不可点：防止并发导入（同槽位的 .tmp / remove 会互相踩）。
+        .allowsHitTesting(!importing)
     }
 
     // MARK: - Actions
@@ -303,6 +305,7 @@ struct AvatarStudioView: View {
 
     @MainActor
     private func importPicked(_ item: PhotosPickerItem, slot: AvatarOwnClipSlot) async {
+        guard !importing else { return }
         importing = true
         errorMessage = nil
         defer {
@@ -324,6 +327,7 @@ struct AvatarStudioView: View {
 
     @MainActor
     private func importFile(_ url: URL, slot: AvatarOwnClipSlot) async {
+        guard !importing else { return }
         importing = true
         errorMessage = nil
         defer { importing = false }
