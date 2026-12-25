@@ -98,7 +98,8 @@ extension AIChatView {
         }
         // 头像居中后，导航栏左侧剩余空间全给这一排：模型名在左、思考强度贴最右。
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 6)
+        .frame(minWidth: 96, alignment: .leading)
+        .padding(.horizontal, 12)
         .padding(.vertical, 3)
         .background(
             RoundedRectangle(cornerRadius: 8)

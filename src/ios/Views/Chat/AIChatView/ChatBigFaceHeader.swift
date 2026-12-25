@@ -40,7 +40,6 @@ struct ChatBigFaceHeader: View {
     var body: some View {
         ChatNavAvatar(size: resolvedSize)
             .frame(maxWidth: .infinity)
-            .padding(.top, 4)
             .padding(.bottom, 6)
     }
 }

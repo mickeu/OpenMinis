@@ -83,9 +83,13 @@ struct ChatNavAvatar: View {
         }
     }
 
+    /// 工作态画面倍数：内置 working 素材带整张桌椅是远景，放大到只留显示器+上半身。
+    private var contentZoom: CGFloat { mood == .working ? 1.45 : 1 }
+
     private var avatarContent: some View {
         avatarContentBody
             .frame(width: size, height: size)
+            .scaleEffect(contentZoom)
             .clipShape(Circle())
             .transition(avatarTransition)
     }
