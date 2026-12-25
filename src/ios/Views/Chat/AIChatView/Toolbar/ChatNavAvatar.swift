@@ -128,9 +128,17 @@ struct ChatNavAvatar: View {
             refreshMood(animated: true)
         }
         .onChange(of: vm.errorMessage) { _ in refreshMood(animated: true) }
-        .onChange(of: asks.asks.count) { _ in refreshMood(animated: true) }
+        // 按本会话还在 pending 的 ask 数监听，不能数 `asks.asks.count`：
+        // 回答/超时是原地改同一个 key 的 state，字典条目数不变，等态头像会一直卡到整轮 run 结束。
+        .onChange(of: pendingAskCount) { _ in refreshMood(animated: true) }
+        .onChange(of: vm.sessionId) { _ in refreshMood(animated: true) }
         // 切换「减弱动态效果」时立刻重算媒体（内置视频 ⇄ 静图）。
         .onChange(of: reduceMotion) { _ in refreshMood(animated: false) }
+    }
+
+    /// 本会话仍待用户回答的 ask 数（`computeMood` 判 waiting 的同一口径）。
+    private var pendingAskCount: Int {
+        asks.pendingAsks(inSession: vm.sessionId ?? "").count
     }
 
     // MARK: - 状态 → mood
