@@ -98,16 +98,7 @@ struct ChatNavAvatar: View {
         .accessibilityLabel(AppLocalized("Avatar Studio"))
         .accessibilityHint(AppLocalized("Long press to change the name"))
         .accessibilityAction(named: Text(AppLocalized("Change name"))) { renameTapped() }
-        .sheet(isPresented: $showStudio) {
-            NavigationStack {
-                AvatarStudioView()
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button(AppLocalized("Done")) { showStudio = false }
-                        }
-                    }
-            }
-        }
+        .sheet(isPresented: $showStudio) { studioSheet }
         .onAppear {
             reload()
             refreshMood(animated: false)
@@ -207,6 +198,29 @@ struct ChatNavAvatar: View {
         let meta = SoulStore.cachedMetadata
         if icon != meta.icon { icon = meta.icon }
         name = meta.name
+    }
+
+    /// 点头像弹出的小卡片：按内容自适应高度（iOS 18+ 用 fitted；老系统退回半屏/全屏两档），
+    /// 不全屏铺满。
+    @ViewBuilder
+    private var studioSheet: some View {
+        let content = NavigationStack {
+            AvatarStudioView()
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(AppLocalized("Done")) { showStudio = false }
+                    }
+                }
+        }
+        if #available(iOS 18.0, *) {
+            content
+                .presentationSizing(.fitted)
+                .presentationDragIndicator(.visible)
+        } else {
+            content
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
     }
 
     // MARK: - 改名
