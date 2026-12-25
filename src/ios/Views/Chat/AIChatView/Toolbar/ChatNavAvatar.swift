@@ -129,6 +129,8 @@ struct ChatNavAvatar: View {
         }
         .onChange(of: vm.errorMessage) { _ in refreshMood(animated: true) }
         .onChange(of: asks.asks.count) { _ in refreshMood(animated: true) }
+        // 切换「减弱动态效果」时立刻重算媒体（内置视频 ⇄ 静图）。
+        .onChange(of: reduceMotion) { _ in refreshMood(animated: false) }
     }
 
     // MARK: - 状态 → mood

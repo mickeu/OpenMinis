@@ -210,9 +210,6 @@ final class AvatarAutoLook: ObservableObject {
         guard !complete else { return }
         if state.lastFailureKey == slot.key, let t = state.lastFailureAt,
            Date().timeIntervalSince(t) < 1800 { return }
-        // 身份图标是 emoji 时跳过：自动换装生成的写实照片会把它顶掉（空图标仍按主题从零生成）。
-        let icon = SoulStore.cachedMetadata.icon
-        if !icon.isEmpty, SoulIconImage.pngData(from: icon) == nil { return }
         start(slot: slot)
     }
 
@@ -253,6 +250,8 @@ final class AvatarAutoLook: ObservableObject {
                 // 生成期间仍沿用旧图（状态切换不闪回 idle），生成失败的删掉旧图、统一回退新 idle。
                 try? FileManager.default.createDirectory(at: Self.moodsDir, withIntermediateDirectories: true)
                 try? transparentIdle.write(to: Self.moodURL(.idle), options: .atomic)
+                // 新 idle 已落盘，立刻通知一次：不然头像会等到 4 张姿态图都生成完（可能几分钟）才换。
+                NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
                 var staged: [AvatarMood] = []
                 let editable = Self.editableEntry()
                 if let entry = editable {
