@@ -227,15 +227,36 @@ struct ChatInteractivePopEnabler: UIViewRepresentable {
 
     final class EnablerView: UIView {
         private let popDelegate = PopDelegate()
+        private weak var attachedNav: UINavigationController?
+        private weak var originalDelegate: UIGestureRecognizerDelegate?
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            guard window != nil, let nav = findNav() else { return }
+            if window == nil { detach(); return }
+            guard let nav = findNav() else { return }
+            attach(nav)
+        }
+
+        private func attach(_ nav: UINavigationController) {
+            guard attachedNav !== nav else { return }
             popDelegate.nav = nav
-            if nav.interactivePopGestureRecognizer?.delegate !== popDelegate {
-                nav.interactivePopGestureRecognizer?.delegate = popDelegate
+            if let gesture = nav.interactivePopGestureRecognizer {
+                if gesture.delegate !== popDelegate { originalDelegate = gesture.delegate }
+                gesture.delegate = popDelegate
+                gesture.isEnabled = true
             }
-            nav.interactivePopGestureRecognizer?.isEnabled = true
+            attachedNav = nav
+        }
+
+        /// 页面离开时把系统原来的 delegate 还回去——别把同一导航栈里后续页面的返回手势也一直接管着。
+        private func detach() {
+            defer {
+                popDelegate.nav = nil
+                attachedNav = nil
+                originalDelegate = nil
+            }
+            guard let nav = attachedNav, let gesture = nav.interactivePopGestureRecognizer else { return }
+            if gesture.delegate === popDelegate { gesture.delegate = originalDelegate }
         }
 
         private func findNav() -> UINavigationController? {
