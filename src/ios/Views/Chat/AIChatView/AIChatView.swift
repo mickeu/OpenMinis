@@ -632,8 +632,6 @@ struct AIChatView: View {
     /// [FIX-261104-14] Reopened session whose list has been filling for a
     /// while (or is reloading) without rows yet: its dots may show now.
     @State var reopenDotsDueSessionId: String?
-    /// Session being edited via the title-pill tap. Drives the SessionEditSheet.
-    @State var titlePillEditSession: ChatSession?
     /// Default chat title for sessions without a generated title. Sourced
     /// from SOUL.md (`name`), falls back to "Minis". Refreshed on .soulMdChanged.
     @State var soulName: String = SoulDiag.nameForUI("AIChatView.init")
@@ -1047,8 +1045,8 @@ struct AIChatView: View {
         // wrapping is the only guaranteed path to ==.
         .background(
             ChatToolbarHost(key: chatToolbarKey,
-                            trailingCollapsed: ChatNavMenuBarItem.isEnabled && !navMenuFallbackShown, title: {
-                chatNavPrincipalContent
+                            trailingCollapsed: ChatNavMenuBarItem.isEnabled && !navMenuFallbackShown, leading: {
+                chatNavModelControl
             }, trailing: {
                 trailingMenu
             })
@@ -1067,15 +1065,6 @@ struct AIChatView: View {
             SpeechCapsulePlacement.shared.setBarOwnsControls(owns, owner: "chat")
         }
         .onDisappear { SpeechCapsulePlacement.shared.setBarOwnsControls(false, owner: "chat") }
-        .sheet(item: $titlePillEditSession) { session in
-            SessionEditSheet(session: session) { newTitle, newCategory in
-                Task {
-                    await ChatStore.shared.updateSessionTitle(session.id, title: newTitle, category: newCategory)
-                    refreshTitlePillSession()
-                }
-                titlePillEditSession = nil
-            }
-        }
         // [T-ios-json-open-provider-import-prompt] Shared/opened Provider-export
         // JSON: let the user choose import-as-provider vs add-as-attachment.
         // Extracted into a single modifier so the body's type-check stays cheap.

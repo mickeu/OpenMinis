@@ -160,7 +160,7 @@ struct ChatToolbarKey: Equatable {
 /// recreated by every parent pass (excluded from ==, same pattern as
 /// EquatableByValue/ChatTrailingMenu) so a key change always renders through
 /// the freshest parent state.
-struct ChatToolbarHost<Title: View, Trailing: View>: View, Equatable {
+struct ChatToolbarHost<Leading: View, Trailing: View>: View, Equatable {
     let key: ChatToolbarKey
     /// [T-ios-navbar-menu-baritem] False while ChatNavMenuBarItemInstaller
     /// owns the "..." as a real UIBarButtonItem: the SwiftUI trailing item is
@@ -172,7 +172,7 @@ struct ChatToolbarHost<Title: View, Trailing: View>: View, Equatable {
     /// collapsed - zero size, disabled, hidden from VoiceOver, no glass - so
     /// only one "..." shows; if the installer fails it is the tappable entry.
     var trailingCollapsed = false
-    @ViewBuilder let title: () -> Title
+    @ViewBuilder let leading: () -> Leading
     @ViewBuilder let trailing: () -> Trailing
 
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -228,11 +228,12 @@ struct ChatToolbarHost<Title: View, Trailing: View>: View, Equatable {
             .frame(width: 0, height: 0)
             .allowsHitTesting(false)
             .toolbar {
-                // [T-avatar-nav] 左上角（原返回键的位置）放动态头像；返回键在
+                // [T-avatar-nav] 动态头像居中（.principal），不带名字；返回键在
                 // AIChatView 里 navigationBarBackButtonHidden 隐藏，右滑返回由
                 // ChatInteractivePopEnabler 接管。
-                ToolbarItem(placement: .topBarLeading) { ChatNavAvatar() }
-                ToolbarItem(placement: .principal) { title() }
+                // [T-navbar-model-leading] 左上角（原返回键位置）= 模型 / 思考强度控件。
+                ToolbarItem(placement: .topBarLeading) { leading() }
+                ToolbarItem(placement: .principal) { ChatNavAvatar() }
                 if showsTrailing {
                     if trailingCollapsed {
                         ChatCollapsedTrailingItem(content: trailing)
