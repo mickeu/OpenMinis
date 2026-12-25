@@ -311,7 +311,9 @@ struct PendingAskJumpSlot: View {
     /// （胶囊在头像下方），不能再用固定的 6pt。
     @AppStorage("minis.avatar.headerSize") private var headerSize: Double = ChatAvatarSize.extraLarge.rawValue
     private var avatarRowHeight: CGFloat {
-        CGFloat((ChatAvatarSize(rawValue: headerSize) ?? .extraLarge).rawValue) + 10  // + 上下 padding 4+6
+        // 头部实际占位：头像直径 − 上移量（topOverlap）+ 底部 padding。
+        CGFloat((ChatAvatarSize(rawValue: headerSize) ?? .extraLarge).rawValue)
+            - ChatBigFaceMetrics.topOverlap + ChatBigFaceMetrics.bottomPadding
     }
 
     /// ScheduledTaskBanner's own condition for showing the capsule.

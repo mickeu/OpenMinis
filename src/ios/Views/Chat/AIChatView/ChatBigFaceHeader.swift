@@ -28,6 +28,13 @@ enum ChatAvatarSize: Double, CaseIterable, Identifiable {
     }
 }
 
+/// 大头像与外部（PendingAskJump 浮钮定位）共用的几何量。
+enum ChatBigFaceMetrics {
+    /// 头部整体上移进导航栏的量（头像贴到灵动岛下沿）。
+    static let topOverlap: CGFloat = 40
+    static let bottomPadding: CGFloat = 6
+}
+
 struct ChatBigFaceHeader: View {
     /// 默认 Extra large = 76（与 nanoMuse 一致）。存 UserDefaults，Avatar Studio 的「Avatar size」可改。
     @AppStorage("minis.avatar.headerSize") private var headerSize: Double = ChatAvatarSize.extraLarge.rawValue
@@ -40,8 +47,8 @@ struct ChatBigFaceHeader: View {
     var body: some View {
         ChatNavAvatar(size: resolvedSize)
             .frame(maxWidth: .infinity)
-            // 贴到灵动岛下方：上移一个导航栏高度（44pt），头像跨在导航栏区域中央。
-            .padding(.top, -40)
-            .padding(.bottom, 6)
+            // 贴到灵动岛下方：上移进导航栏区域。
+            .padding(.top, -ChatBigFaceMetrics.topOverlap)
+            .padding(.bottom, ChatBigFaceMetrics.bottomPadding)
     }
 }
