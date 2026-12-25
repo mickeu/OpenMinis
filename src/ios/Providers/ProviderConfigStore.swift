@@ -264,10 +264,6 @@ final class ProviderConfigStore: ObservableObject {
     /// but we'd rather degrade to JSON-only than crash).
     private(set) var db: ProviderConfigDB?
 
-    /// Snapshot of the config the last time `save()` ran, used to diff
-    /// against the current `config`.
-    /// `nil` until the first save() runs after init.
-    private var lastSavedSnapshot: ProviderConfig?
 
     /// [T-provider-entry-composite-key] legacyUuid → compositeKey map.
     /// Populated by migration (every old entry's uuid → its composite key) and
@@ -309,7 +305,6 @@ final class ProviderConfigStore: ObservableObject {
         let loaded = Self.loadGuarded(from: fileURL)
         self.config = loaded.config
         self.loadDegradation = loaded.degradation
-        self.lastSavedSnapshot = self.config
         if loaded.degradation == .none {
             ensureVoiceTemplateModels()
         } else {
@@ -386,7 +381,6 @@ final class ProviderConfigStore: ObservableObject {
                 GroupOrderLog.noteAll(reason: "reload-db", before: self.config.modelGroups,
                                       after: deduped.modelGroups, detail: "stage=init json-vs-db")
                 self.config = deduped
-                self.lastSavedSnapshot = deduped
                 // [T-provider-entry-composite-key] Build the legacyUuid map from
                 // the local entries (each entry's random uuid → its composite
                 // key), then normalize any group/binding/agent-loop reference
@@ -406,7 +400,6 @@ final class ProviderConfigStore: ObservableObject {
                     self.legacyUuidToCompositeKey[u] = ck
                 }
                 if self.normalizeReferences() {
-                    self.lastSavedSnapshot = self.config
                     self.save()
                     let danglingAfter = self.config.modelGroups.reduce(0) { acc, g in
                         acc + g.memberEntryIds.filter { ref in !self.config.modelEntries.contains { $0.id == ref || $0.uuid == ref } }.count
@@ -503,7 +496,6 @@ final class ProviderConfigStore: ObservableObject {
         case .none:
             loadDegradation = .none
             config = reloaded.config
-            lastSavedSnapshot = reloaded.config
             ensureVoiceTemplateModels()
             objectWillChange.send()
             logger.info("[RebootGuard] recovered provider config after unlock — instances=\(reloaded.config.instances.count) entries=\(reloaded.config.modelEntries.count) groups=\(reloaded.config.modelGroups.count)")
@@ -539,7 +531,6 @@ final class ProviderConfigStore: ObservableObject {
     init(fileURL: URL) {
         self.fileURL = fileURL
         self.config = Self.load(from: fileURL)
-        self.lastSavedSnapshot = self.config
         // Tests don't open the DB by default.
     }
 
@@ -791,12 +782,9 @@ final class ProviderConfigStore: ObservableObject {
         //    (< 1MB total) full-replace per mutate is < 1ms inside a
         //    single transaction; not a hot path.
         let snapshot = config
-        let prior = lastSavedSnapshot
-        lastSavedSnapshot = snapshot
         if let db {
             Task.detached {
                 await db.bulkReplace(from: snapshot)
-                await Self.emitV3MarkDirty(prior: prior, current: snapshot)
             }
         }
 
@@ -807,110 +795,6 @@ final class ProviderConfigStore: ObservableObject {
         // the record behind "You can't save the same record twice" (CKError
         // 12) whenever two saves raced. The inbound merger stays so a
         // not-yet-upgraded peer's snapshot can still be read.
-    }
-
-    /// [T-backup-restore-tombstone] Queue v3 upserts for everything a backup
-    /// restore changed, relative to the config before the restore.
-    ///
-    /// The restore merge commits through `applyMergedConfigFromSync`, which is
-    /// shaped for INBOUND data and so suppresses v3 emission; its only upload
-    /// signal was the whole-file record v3 peers drop. A restore is local
-    /// authorship, so it uses the same per-record diff as `save()`. The
-    /// re-inserted rows carry `updated_at = now` (bulkReplace), which is what
-    /// lets a peer's recently-deleted guard accept them as a genuine re-create.
-    func markRestoredRecordsDirty(prior: ProviderConfig) async {
-        let current = config
-        await Self.emitV3MarkDirty(prior: prior, current: current)
-    }
-
-    /// Diff `prior` vs `current` and emit per-record V3 markDirty calls
-    /// for what changed. Insertions and updates both go as op="upsert";
-    /// removals go as op="delete" so CloudKit propagates a real
-    /// deletion tombstone (the v3 fix for "deleted provider resurrects").
-    private static func emitV3MarkDirty(
-        prior: ProviderConfig?,
-        current: ProviderConfig
-    ) async {
-        // Without a prior snapshot, treat everything as an upsert. This
-        // happens on first save() after a fresh launch when the
-        // lastSavedSnapshot is the initial JSON-loaded state — we
-        // still want all of it in the dirty queue so the v3 sync
-        // engine's first batch carries the full picture to cloud.
-        guard let prior else {
-            for inst in current.instances {
-            }
-            for entry in current.modelEntries {
-                // Plan-X: V3 entry record is keyed by uuid (= DB primary key).
-            }
-            for group in current.modelGroups {
-            }
-            return
-        }
-
-        // Instances
-        let priorInst = Self.dictByIdLastWins(prior.instances.map { ($0.id, $0) })
-        let curInst = Self.dictByIdLastWins(current.instances.map { ($0.id, $0) })
-        for (id, inst) in curInst {
-            if priorInst[id] != inst {
-            }
-        }
-        // [T-ios-provider-reorder] A pure reorder changes no instance STRUCT
-        // (order is positional in config.instances), so the per-record diff
-        // above emits nothing — the new sort_order values written by
-        // bulkReplace never uploaded and peers pulled devices back to the old
-        // order. Detect an order change explicitly and mark every instance
-        // dirty so records carry the fresh sortOrder (+ updated_at bumped by
-        // bulkReplace, so LWW protects the new order against stale echoes).
-        // [T-icloud-sync-tier3-row-level] Re-mark only the instances whose
-        // POSITION changed, not the whole list. Adding one provider used to
-        // re-queue all 24 (sortOrder is part of the record), which the server
-        // then reported as `conflict=8` against the peer's untouched copies.
-        let priorPos = Dictionary(uniqueKeysWithValues: prior.instances.enumerated().map { ($1.id, $0) })
-        for (idx, inst) in current.instances.enumerated() where priorPos[inst.id] != idx {
-            if priorInst[inst.id] == inst {   // content-equal but moved: the loop above skipped it
-            }
-        }
-        // [T-icloud-provider-sync-consistency] Do NOT diff-infer instance
-        // deletions — same reasoning as entries/groups below. A "prior had it,
-        // current doesn't" gap is also produced when dumpProviderConfig drops
-        // an instance it couldn't parse (e.g. a providerType from a newer build)
-        // or when the in-memory config is transiently incomplete; inferring a
-        // delete from that wipes the instance on every device. removeInstance
-        // emits its own explicit ProviderInstanceV3 delete record.
-        for id in priorInst.keys where curInst[id] == nil {
-            logger.info("[v3] emitV3MarkDirty: instance \(id.prefix(8)) absent in current snapshot — NOT auto-deleting (explicit removal emits its own tombstone)")
-        }
-
-        // Model entries — Plan-X: key the diff + V3 record by uuid (DB primary
-        // key), not the composite key, so markDirty targets the right record.
-        let priorEntries = Self.dictByIdLastWins(prior.modelEntries.map { ($0.uuid, $0) })
-        let curEntries = Self.dictByIdLastWins(current.modelEntries.map { ($0.uuid, $0) })
-        for (uuid, entry) in curEntries {
-            if priorEntries[uuid] != entry {
-            }
-        }
-        // [T-icloud-provider-sync-consistency] Do NOT diff-infer entry/group
-        // deletions here. A "prior had it, current doesn't" gap is NOT proof of
-        // a user deletion — it also happens when the in-memory config is
-        // transiently incomplete (a peer's entry record hasn't merged in yet, a
-        // refresh is mid-flight, a reload raced). Diff-inferred deletes were the
-        // amplifier that propagated member/entry loss to every device. Real
-        // deletions are emitted explicitly by removeEntry/removeGroup/
-        // removeInstance via markDirtyDelete(...) at the moment the user acts.
-        for id in priorEntries.keys where curEntries[id] == nil {
-            logger.info("[v3] emitV3MarkDirty: entry \(id.prefix(8)) absent in current snapshot — NOT auto-deleting (explicit removal emits its own tombstone)")
-        }
-
-        // Groups
-        let priorGroups = Self.dictByIdLastWins(prior.modelGroups.map { ($0.id, $0) })
-        let curGroups = Self.dictByIdLastWins(current.modelGroups.map { ($0.id, $0) })
-        for (id, group) in curGroups {
-            if priorGroups[id] != group {
-            }
-        }
-        for id in priorGroups.keys where curGroups[id] == nil {
-            logger.info("[v3] emitV3MarkDirty: group \(id.prefix(8)) absent in current snapshot — NOT auto-deleting (explicit removal emits its own tombstone)")
-        }
     }
 
     /// Build `[String: T]` from a sequence of `(id, value)` pairs where
@@ -958,7 +842,6 @@ final class ProviderConfigStore: ObservableObject {
             GroupOrderLog.noteAll(reason: "reload-db", before: config.modelGroups,
                                   after: fresh.modelGroups, detail: "stage=reloadFromDisk")   // [T-group-order-log]
             config = fresh
-            lastSavedSnapshot = fresh
             logger.info("[GroupLoad] reloadFromDisk: V3 DB dump — groups=\(fresh.modelGroups.count) groupMembers(\(priorMembers)→\(freshMembers))")
             objectWillChange.send()
             return
@@ -2505,7 +2388,6 @@ final class ProviderConfigStore: ObservableObject {
         // to cloud, exactly the v2 ping-pong we're trying to escape).
         // The lastSavedSnapshot is also updated so the next mutate's
         // diff is correctly anchored against the freshly-merged state.
-        lastSavedSnapshot = config
         if let db {
             let snapshot = config
             let toDelete = prunedEntryIds

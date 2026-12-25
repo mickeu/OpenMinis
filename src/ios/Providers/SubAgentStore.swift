@@ -179,7 +179,7 @@ final class SubAgentStore: ObservableObject {
             incoming.sortOrder = list.count
             list.append(incoming)
         }
-        apply(SubAgentRoster.normalize(list), dirtyIds: [incoming.id])
+        apply(SubAgentRoster.normalize(list))
     }
 
     /// Delete one definition. The built-in cannot be removed — it is the target
@@ -219,7 +219,7 @@ final class SubAgentStore: ObservableObject {
         // [T-subagent-own-store] One upsert PER id: a single record cannot
         // express "the list moved", and sortOrder lives on each definition.
         // Same reasoning as the thinking-rule reorder emission.
-        apply(normalized, dirtyIds: normalized.map(\.id))
+        apply(normalized)
     }
 
     /// Clear a dangling group reference. Called when a model group is emptied or
@@ -236,32 +236,19 @@ final class SubAgentStore: ObservableObject {
             touched.append(list[i].id)
         }
         guard !touched.isEmpty else { return }
-        apply(SubAgentRoster.normalize(list), dirtyIds: touched)
+        apply(SubAgentRoster.normalize(list))
     }
 
     /// Replace the whole roster from an inbound merge.
-    func applyMergedFromSync(_ roster: [SubAgentDefinition]) {
+    func applyMerged(_ roster: [SubAgentDefinition]) {
         guard !refusedWhileWaiting("sync merge") else { return }
         subAgents = SubAgentRoster.normalize(roster)
         persist()
     }
 
-    private func apply(_ roster: [SubAgentDefinition], dirtyIds: [String]) {
+    private func apply(_ roster: [SubAgentDefinition]) {
         subAgents = roster
         persist()
-        // Only push ids that still exist — normalize's count bound can drop a
-        // record, and pushing a missing id would upload nothing anyway (the
-        // builder returns nil) while leaving a dirty row behind.
-        let live = Set(roster.map(\.id))
-        for id in dirtyIds where live.contains(id) {
-        }
     }
 
-    /// Re-emit an upsert for every definition. Used by the force-sync path so a
-    /// device can re-push its whole roster.
-    func markAllDirty() {
-        guard !refusedWhileWaiting("re-push") else { return }
-        for d in subAgents {
-        }
-    }
 }

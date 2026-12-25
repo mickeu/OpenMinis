@@ -852,9 +852,6 @@ extension BackupImporter {
     /// [T-backup-restore-tombstone] (4fd6c74d0) added to the restore:
     ///   * tombstones of everything the package carries are cleared (inside
     ///     the merge), and the package's own tombstones are never applied;
-    ///   * per-record v3 upserts are emitted for what changed
-    ///     (`markRestoredRecordsDirty(prior:)`), so a restored group / entry /
-    ///     instance reaches the user's other devices like a local edit.
     /// `applyConfig` rather than `applyMergedConfigFromSync`: the latter may
     /// defer the apply while the UI is busy, and the restore reads the result
     /// back immediately to report it.
@@ -865,9 +862,6 @@ extension BackupImporter {
         let prior = store.config
         let outcome = BackupProviderMerge.merge(local: prior, backup: backup, now: Date())
         store.applyConfig(outcome.config, orderReason: "restore-merge")
-        Task {
-            await store.markRestoredRecordsDirty(prior: prior)
-        }
         logger.info("[Restore] provider merge: instances=\(outcome.config.instances.count) (changed \(outcome.instancesChanged.count)) entries=\(outcome.config.modelEntries.count) (added \(outcome.entriesAdded), updated \(outcome.entriesUpdated)) groups=\(outcome.config.modelGroups.count) mergedByName=\(outcome.groupIdRewrites.count)")
         return outcome
     }
@@ -915,10 +909,7 @@ extension BackupImporter {
         let written = merged.filter { !beforeIds.contains($0.id) }.count
         let skipped = max(0, agents.count - written)
         if merged != before {
-            store.applyMergedFromSync(merged)
-            // Push the restored roster to this device's peers, the same way a
-            // local edit would.
-            store.markAllDirty()
+            store.applyMerged(merged)
         }
         logger.info("[Restore] sub agents: \(written) applied, \(skipped) skipped (local newer or unchanged)")
         return (written, skipped)
