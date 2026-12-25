@@ -91,6 +91,8 @@ private struct EquatableByValue<Key: Equatable, Content: View>: View, Equatable 
 /// re-set (items shifting under the user's finger → mis-taps).
 struct NavTitleKey: Equatable {
     let modelName: String
+    /// [T-navbar-model-leading] 组绑定（走策略组）时模型控件画堆叠图标：显示输入，必须进门控。
+    let isGroupBound: Bool
     /// [T-codex-fast-mode] Bolt badge before the model name while a faster tier applies.
     let speedBadge: SpeedTier
     let hasBinding: Bool
@@ -182,6 +184,7 @@ struct ChatToolbarHost<Leading: View, Trailing: View>: View, Equatable {
             if lhs.key.navTitle != rhs.key.navTitle {
                 let l = lhs.key.navTitle, r = rhs.key.navTitle
                 if l.modelName != r.modelName { diffs.append("modelName") }
+                if l.isGroupBound != r.isGroupBound { diffs.append("isGroupBound") }
                 if l.speedBadge != r.speedBadge { diffs.append("speedBadge") }
                 if l.hasBinding != r.hasBinding { diffs.append("hasBinding") }
                 if l.hasProviders != r.hasProviders { diffs.append("hasProviders") }

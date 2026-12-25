@@ -81,7 +81,10 @@ final class AvatarAutoLook: ObservableObject {
     static func currentSlot(now: Date = Date(), calendar: Calendar = .current) -> Slot {
         let c = calendar.dateComponents([.year, .month, .day, .hour], from: now)
         let hour = c.hour ?? 12
-        let day = String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        // 0–4 点仍属前一晚的 night 槽：key 用前一天日期，跨零点不会再换一次同一套深夜造型。
+        let dayBase = hour < 5 ? (calendar.date(byAdding: .day, value: -1, to: now) ?? now) : now
+        let dc = calendar.dateComponents([.year, .month, .day], from: dayBase)
+        let day = String(format: "%04d-%02d-%02d", dc.year ?? 0, dc.month ?? 0, dc.day ?? 0)
         let kind: String
         let theme: String
         switch hour {
@@ -231,6 +234,10 @@ final class AvatarAutoLook: ObservableObject {
                 st.lastChangeAt = Date()
                 st.lastPrompt = slot.theme
                 saveState(st)
+                // 上一套造型的自动生成视频（motion/<mood>.*）作废：不删的话新图已经换好、
+                // 头像还在播旧衣服的视频，直到新视频写完（或一直失败就永远错位）。
+                Self.clearAutoMotionVideos()
+                NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
                 MinisToast.show(AppLocalized("Changed look"))
                 // [T-avatar-video-endpoint] 有 video_output 模型时再画 4 段循环短视频
                 //（idle/working/waiting/happy）。每段要上传+轮询（可能数分钟），放到独立 Task 里，
@@ -384,6 +391,11 @@ final class AvatarAutoLook: ObservableObject {
         let motionDir = studioDir.appendingPathComponent("motion", isDirectory: true)
         try? FileManager.default.createDirectory(at: motionDir, withIntermediateDirectories: true)
         for mood in [AvatarMood.idle, .working, .waiting, .happy] {
+            // 用户自己上传的 clip 永远优先显示（own-<mood> / own），自动生成的同 mood 会被遮住，
+            // 不再白花一次付费图生视频。
+            let hasOwnClip = AvatarOwnClipStore.fileURL(.default) != nil
+                || AvatarOwnClipSlot(rawValue: mood.rawValue).flatMap { AvatarOwnClipStore.fileURL($0) } != nil
+            if hasOwnClip { continue }
             let frame: Data? = moodImage(mood)?.pngData()
             guard let frame else { continue }
             guard let mp4 = try? await AvatarVideoEndpoint.imageToVideo(
@@ -393,6 +405,15 @@ final class AvatarAutoLook: ObservableObject {
                            options: .atomic)
         }
         NotificationCenter.default.post(name: .avatarMoodsChanged, object: nil)
+    }
+
+    /// 删掉自动生成的 `motion/<mood>.*`；用户自传的 `own*` 不动。
+    private static func clearAutoMotionVideos() {
+        for mood in AvatarMood.allCases {
+            for ext in ["mp4", "mov", "m4v"] {
+                try? FileManager.default.removeItem(at: motionDir.appendingPathComponent(mood.rawValue + "." + ext))
+            }
+        }
     }
 
     // MARK: - 透明背景

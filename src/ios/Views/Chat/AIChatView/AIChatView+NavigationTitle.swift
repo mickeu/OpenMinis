@@ -31,6 +31,7 @@ extension AIChatView {
     var chatNavModelControl: some View {
         let display = SessionModelDisplay(store: configStore, draftGroupId: vm.initialGroupId, draftEntryId: vm.draftEntryId)
         let modelName = display.displayName(for: vm.sessionId)
+        let isGroupBound = display.isGroupBound(for: vm.sessionId)
         let currentEntry = vm.resolveCurrentEntry()
         let hasBinding = vm.sessionId != nil && configStore.binding(for: vm.sessionId!) != nil
         let hasProviders = !configStore.instances.isEmpty
@@ -48,6 +49,12 @@ extension AIChatView {
                     ModelQuotaStatusDot(isAuthed: isAuthed,
                                         instanceId: currentEntry?.providerInstanceId,
                                         modelId: currentEntry?.baseModel.id)
+                    // 绑定到模型组（策略组）时仍要能分辨：直连实例 vs 走组。
+                    if isGroupBound {
+                        Image(systemName: "square.stack.3d.up")
+                            .font(.system(size: 8))
+                            .foregroundStyle(ChatColors.tertiaryText)
+                    }
                     // [T-codex-speed-icons] 单色闪电：轮廓=Fast，实心=Ultrafast（原 titleView 的档位徽标）
                     if let symbol = displayedSpeedTier.badgeSymbol {
                         Image(systemName: symbol)
@@ -71,9 +78,13 @@ extension AIChatView {
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Model", comment: "VoiceOver label for the model picker button"))
-            .accessibilityValue(Text(isAuthed
-                ? AppLocalized("\(modelName), signed in", comment: "VoiceOver value: model picker, authenticated")
-                : AppLocalized("\(modelName), not signed in", comment: "VoiceOver value: model picker, not authenticated"))
+            .accessibilityValue(Text(isGroupBound
+                ? (isAuthed
+                    ? AppLocalized("\(modelName), group, signed in", comment: "VoiceOver value: model picker, group-bound, authenticated")
+                    : AppLocalized("\(modelName), group, not signed in", comment: "VoiceOver value: model picker, group-bound, not authenticated"))
+                : (isAuthed
+                    ? AppLocalized("\(modelName), signed in", comment: "VoiceOver value: model picker, authenticated")
+                    : AppLocalized("\(modelName), not signed in", comment: "VoiceOver value: model picker, not authenticated")))
                 + Text(quotaLow ? AppLocalized(", quota low", comment: "VoiceOver: appended to the model value when the model's quota or balance is low") : "")
                 + Text(displayedSpeedTier == .standard ? "" : ", " + displayedSpeedTier.title))
             .accessibilityHint(Text("Opens the model picker", comment: "VoiceOver hint for the model picker button"))
@@ -208,6 +219,7 @@ extension AIChatView {
             && ModelQuotaStatusDot.isLow(instanceId: entry?.providerInstanceId, modelId: entry?.baseModel.id)
         return NavTitleKey(
             modelName: display.displayName(for: vm.sessionId),
+            isGroupBound: display.isGroupBound(for: vm.sessionId),
             speedBadge: displayedSpeedTier,
             hasBinding: hasBindingNow,
             hasProviders: !configStore.instances.isEmpty,
