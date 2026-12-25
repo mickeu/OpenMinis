@@ -11,7 +11,6 @@
 import Foundation
 import SQLite3
 import Compression
-import zlib
 
 // MARK: - Skill Model
 
