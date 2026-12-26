@@ -107,8 +107,8 @@ check("the pass summary names the state", mfm.contains("case needsReauthorizatio
 print("\n▶️  UI wiring (source guards)")
 check("rows that need it show the label and a Re-select Folder button",
       view.contains("AppLocalized(\"Needs re-authorization\")") && view.contains("AppLocalized(\"Re-select Folder\")")
-      && view.contains("reauthorizing = entry"))
-check("the picked folder goes to reauthorize", view.contains("try model.reauthorize(id: target.id, pickedURL: url)"))
+      && view.contains("FolderPickerPresenter.shared.pick"))
+check("the picked folder goes to reauthorize", view.contains("try model.reauthorize(id: entry.id, pickedURL: url)"))
 check("the page explains it with a banner", view.contains("ReauthorizationBanner(count:"))
 check("the page refreshes when the set changes", view.contains("publisher(for: MountedFoldersManager.reauthorizationChanged)"))
 check("red dot on the Mount External Folders row", settings.contains("MountReauthorizationDot()"))
