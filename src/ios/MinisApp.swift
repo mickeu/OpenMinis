@@ -685,7 +685,9 @@ struct MinisApp: App {
 
     private static let fileProviderDomain = NSFileProviderDomain(
         identifier: NSFileProviderDomainIdentifier("com.openminis.jit.files"),
-        displayName: "Minis"
+        // 显示名也区分：机上还装着 TF 版（com.openminis.app），它那个位置叫 "Minis"；
+        // 自签版在「文件」里叫 "Minis JIT"，免得选文件/文件夹选到对方（对我们是别的容器，书签 257）。
+        displayName: "Minis JIT"
     )
 
     /// Bumped when we need to force-rebuild the FileProvider domain on next launch
