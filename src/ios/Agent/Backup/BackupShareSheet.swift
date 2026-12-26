@@ -86,3 +86,55 @@ struct BackupDocumentExportPicker: UIViewControllerRepresentable {
         }
     }
 }
+
+// MARK: - Folder picker presenter
+
+/// 「选文件夹」用的 UIKit 弹窗：直接从当前最顶层 VC `present`
+/// `UIDocumentPickerViewController(forOpeningContentTypes: [.folder])`。
+///
+/// 自签环境里把这个选择器作为 SwiftUI `.sheet` 的内容（UIViewControllerRepresentable）
+/// 时，点「打开」后 delegate 不回调（无报错、无反应）；直接 present 走 UIKit 自己的
+/// 呈现路径，回调由本类的 delegate 方法接住。
+final class FolderPickerPresenter: NSObject, UIDocumentPickerDelegate {
+    static let shared = FolderPickerPresenter()
+
+    /// 回调 URL，用户取消时回调 nil。
+    private var completion: ((URL?) -> Void)?
+
+    override private init() { super.init() }
+
+    func pick(_ completion: @escaping (URL?) -> Void) {
+        DispatchQueue.main.async {
+            guard let host = Self.topViewController() else {
+                completion(nil)
+                return
+            }
+            self.completion = completion
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+            picker.delegate = self
+            picker.allowsMultipleSelection = false
+            host.present(picker, animated: true)
+        }
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        let cb = completion
+        completion = nil
+        cb?(urls.first)
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        let cb = completion
+        completion = nil
+        cb?(nil)
+    }
+
+    private static func topViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let windows = scenes.flatMap(\.windows)
+        guard let window = windows.first(where: \.isKeyWindow) ?? windows.first else { return nil }
+        var top = window.rootViewController
+        while let presented = top?.presentedViewController { top = presented }
+        return top
+    }
+}

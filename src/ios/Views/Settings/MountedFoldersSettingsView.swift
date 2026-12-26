@@ -27,7 +27,6 @@ private struct PendingMount: Identifiable {
 
 struct MountedFoldersSettingsView: View {
     @StateObject private var model = MountedFoldersViewModel()
-    @State private var showingPicker = false
     @State private var pendingMount: PendingMount?
     @State private var errorText: String?
     /// [T-netmount-p2] Network disks, listed after the local folders.
@@ -35,7 +34,6 @@ struct MountedFoldersSettingsView: View {
     @State private var showingNetworkEditor = false
     @State private var networkStates: [String: String] = [:]
     /// [FIX-261024-07] The mount whose folder is being re-selected.
-    @State private var reauthorizing: MountedFolderEntry?
 
     var body: some View {
         List {
@@ -112,7 +110,19 @@ struct MountedFoldersSettingsView: View {
                 // [T-netmount-p2] Two kinds of mount, each with its own limit.
                 Menu {
                     Button {
-                        showingPicker = true
+                        FolderPickerPresenter.shared.pick { url in
+                            guard let url else { return }
+                            mountUILogger.info("FolderPicker onPick url=\(url.path)")
+                            DispatchQueue.main.async {
+                                let pm = PendingMount(
+                                    url: url,
+                                    name: Self.defaultMountName(for: url),
+                                    allowWrite: true
+                                )
+                                mountUILogger.info("async assign pendingMount id=\(pm.id.uuidString) url=\(url.path)")
+                                pendingMount = pm
+                            }
+                        }
                     } label: {
                         Label(AppLocalized("Folder From Files"), systemImage: "folder.badge.plus")
                     }
@@ -141,23 +151,6 @@ struct MountedFoldersSettingsView: View {
             }
         }
         .task { await refreshNetworkStates() }
-        // 自签环境下 UIKit 文档选择器包在 .sheet 里时，点「打开」后 delegate 不回调；
-        // 改走 SwiftUI 的 fileImporter（allowedContentTypes: [.folder]）。
-        .fileImporter(isPresented: $showingPicker,
-                      allowedContentTypes: [.folder],
-                      allowsMultipleSelection: false) { result in
-            guard case .success(let urls) = result, let url = urls.first else { return }
-            mountUILogger.info("FolderPicker onPick url=\(url.path)")
-            DispatchQueue.main.async {
-                let pm = PendingMount(
-                    url: url,
-                    name: Self.defaultMountName(for: url),
-                    allowWrite: true
-                )
-                mountUILogger.info("async assign pendingMount id=\(pm.id.uuidString) url=\(url.path)")
-                pendingMount = pm
-            }
-        }
         .sheet(item: $pendingMount) { pending in
             // IMPORTANT: read from the `pending` closure parameter, not from
             // `pendingMount?.url` — the Optional state binding can be
@@ -192,22 +185,6 @@ struct MountedFoldersSettingsView: View {
             )
         }
         // [FIX-261024-07] Re-select the folder of a mount whose bookmark died.
-        .fileImporter(isPresented: Binding(get: { reauthorizing != nil },
-                                           set: { if !$0 { reauthorizing = nil } }),
-                      allowedContentTypes: [.folder],
-                      allowsMultipleSelection: false) { result in
-            guard case .success(let urls) = result, let url = urls.first,
-                  let target = reauthorizing else { return }
-            mountUILogger.info("FolderPicker reauthorize '\(target.name)' url=\(url.path)")
-            DispatchQueue.main.async {
-                reauthorizing = nil
-                do {
-                    try model.reauthorize(id: target.id, pickedURL: url)
-                } catch {
-                    errorText = error.localizedDescription
-                }
-            }
-        }
         .alert(AppLocalized("Error"),
                isPresented: Binding(get: { errorText != nil },
                                     set: { if !$0 { errorText = nil } })) {
@@ -249,7 +226,17 @@ struct MountedFoldersSettingsView: View {
                 sourceURL: nil
             )
             Button {
-                reauthorizing = entry
+                FolderPickerPresenter.shared.pick { url in
+                    guard let url else { return }
+                    mountUILogger.info("FolderPicker reauthorize '\(entry.name)' url=\(url.path)")
+                    DispatchQueue.main.async {
+                        do {
+                            try model.reauthorize(id: entry.id, pickedURL: url)
+                        } catch {
+                            errorText = error.localizedDescription
+                        }
+                    }
+                }
             } label: {
                 Label(AppLocalized("Re-select Folder"), systemImage: "folder.badge.questionmark")
                     .font(.subheadline.weight(.medium))
