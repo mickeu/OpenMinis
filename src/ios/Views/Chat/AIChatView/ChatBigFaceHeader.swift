@@ -31,7 +31,7 @@ enum ChatAvatarSize: Double, CaseIterable, Identifiable {
 /// 大头像与外部（PendingAskJump 浮钮定位）共用的几何量。
 enum ChatBigFaceMetrics {
     /// 头部整体上移进导航栏的量（头像贴到灵动岛下沿）。
-    static let topOverlap: CGFloat = 40
+    static let topOverlap: CGFloat = 60
     static let bottomPadding: CGFloat = 6
 }
 
