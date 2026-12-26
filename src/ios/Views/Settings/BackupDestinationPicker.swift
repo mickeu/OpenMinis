@@ -60,8 +60,14 @@ struct BackupDestinationPicker: View {
                     onChanged()
                 }
             }
-            .sheet(isPresented: $showFolderPicker) {
-                BackupFolderPicker { url in
+            // 自签环境的 UIKit 文档选择器包在 .sheet 里时，点「打开」后 delegate 不回调
+            // （选文件夹没反应）；这里改走 SwiftUI 自己的 fileImporter（允许 .folder）。
+            .fileImporter(isPresented: $showFolderPicker,
+                          allowedContentTypes: [.folder],
+                          allowsMultipleSelection: false) { result in
+                switch result {
+                case .success(let urls):
+                    guard let url = urls.first else { return }
                     do {
                         _ = try BackupDestinations.addDestination(pickedURL: url)
                         reload()
@@ -69,6 +75,10 @@ struct BackupDestinationPicker: View {
                     } catch {
                         errorText = error.localizedDescription
                     }
+                case .failure(let error):
+                    let ns = error as NSError
+                    if ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError { return }
+                    errorText = error.localizedDescription
                 }
             }
             .onAppear(perform: reload)

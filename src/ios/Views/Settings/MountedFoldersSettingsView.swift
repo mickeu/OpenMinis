@@ -141,26 +141,21 @@ struct MountedFoldersSettingsView: View {
             }
         }
         .task { await refreshNetworkStates() }
-        .sheet(isPresented: $showingPicker) {
-            FolderPicker { url in
-                // `UIDocumentPickerViewController` fires its `didPickDocumentsAt`
-                // delegate *after* SwiftUI has already started dismissing the
-                // sheet, but we still need to wait until the dismissal fully
-                // finishes before presenting a second sheet — iOS refuses to
-                // stack two sheets, so assigning `pendingMount` synchronously
-                // here silently drops the presentation on first try.
-                // Hopping to the next run loop tick lets the picker sheet
-                // finish leaving the hierarchy first.
-                mountUILogger.info("FolderPicker onPick url=\(url.path)")
-                DispatchQueue.main.async {
-                    let pm = PendingMount(
-                        url: url,
-                        name: Self.defaultMountName(for: url),
-                        allowWrite: true
-                    )
-                    mountUILogger.info("async assign pendingMount id=\(pm.id.uuidString) url=\(url.path)")
-                    pendingMount = pm
-                }
+        // 自签环境下 UIKit 文档选择器包在 .sheet 里时，点「打开」后 delegate 不回调；
+        // 改走 SwiftUI 的 fileImporter（allowedContentTypes: [.folder]）。
+        .fileImporter(isPresented: $showingPicker,
+                      allowedContentTypes: [.folder],
+                      allowsMultipleSelection: false) { result in
+            guard case .success(let urls) = result, let url = urls.first else { return }
+            mountUILogger.info("FolderPicker onPick url=\(url.path)")
+            DispatchQueue.main.async {
+                let pm = PendingMount(
+                    url: url,
+                    name: Self.defaultMountName(for: url),
+                    allowWrite: true
+                )
+                mountUILogger.info("async assign pendingMount id=\(pm.id.uuidString) url=\(url.path)")
+                pendingMount = pm
             }
         }
         .sheet(item: $pendingMount) { pending in
@@ -197,18 +192,19 @@ struct MountedFoldersSettingsView: View {
             )
         }
         // [FIX-261024-07] Re-select the folder of a mount whose bookmark died.
-        .sheet(item: $reauthorizing) { target in
-            FolderPicker { url in
-                mountUILogger.info("FolderPicker reauthorize '\(target.name)' url=\(url.path)")
-                // Same deferral as the add flow: let the picker finish leaving
-                // before an error alert may need to be presented.
-                DispatchQueue.main.async {
-                    reauthorizing = nil
-                    do {
-                        try model.reauthorize(id: target.id, pickedURL: url)
-                    } catch {
-                        errorText = error.localizedDescription
-                    }
+        .fileImporter(isPresented: Binding(get: { reauthorizing != nil },
+                                           set: { if !$0 { reauthorizing = nil } }),
+                      allowedContentTypes: [.folder],
+                      allowsMultipleSelection: false) { result in
+            guard case .success(let urls) = result, let url = urls.first,
+                  let target = reauthorizing else { return }
+            mountUILogger.info("FolderPicker reauthorize '\(target.name)' url=\(url.path)")
+            DispatchQueue.main.async {
+                reauthorizing = nil
+                do {
+                    try model.reauthorize(id: target.id, pickedURL: url)
+                } catch {
+                    errorText = error.localizedDescription
                 }
             }
         }
@@ -590,33 +586,6 @@ private struct AddMountSheet: View {
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-        }
-    }
-}
-
-// MARK: - Folder picker
-
-private struct FolderPicker: UIViewControllerRepresentable {
-    let onPick: (URL) -> Void
-
-    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
-        picker.delegate = context.coordinator
-        picker.allowsMultipleSelection = false
-        return picker
-    }
-
-    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
-
-    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
-
-    final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        let onPick: (URL) -> Void
-        init(onPick: @escaping (URL) -> Void) { self.onPick = onPick }
-
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            guard let url = urls.first else { return }
-            onPick(url)
         }
     }
 }
