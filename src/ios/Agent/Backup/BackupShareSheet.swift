@@ -100,6 +100,10 @@ final class FolderPickerPresenter: NSObject, UIDocumentPickerDelegate {
 
     /// 回调 URL，用户取消时回调 nil。
     private var completion: ((URL?) -> Void)?
+    /// 选择器期间的后台断言：日志里按「打开」时宿主 app 被判进入后台
+    /// （DocumentManager「App did enter background」→ invalidateConnection），
+    /// 连接被掐断后回调永远不回来；选文件那条因为 asCopy 先复制副本才没踩到。
+    private var bgTask: UIBackgroundTaskIdentifier = .invalid
 
     override private init() { super.init() }
 
@@ -110,22 +114,35 @@ final class FolderPickerPresenter: NSObject, UIDocumentPickerDelegate {
                 return
             }
             self.completion = completion
+            self.bgTask = UIApplication.shared.beginBackgroundTask(withName: "folder-picker") { [weak self] in
+                self?.endBackgroundTask()
+            }
             let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
             picker.delegate = self
             picker.allowsMultipleSelection = false
+            picker.modalPresentationStyle = .fullScreen
             host.present(picker, animated: true)
+        }
+    }
+
+    private func endBackgroundTask() {
+        if bgTask != .invalid {
+            UIApplication.shared.endBackgroundTask(bgTask)
+            bgTask = .invalid
         }
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         let cb = completion
         completion = nil
+        endBackgroundTask()
         cb?(urls.first)
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
         let cb = completion
         completion = nil
+        endBackgroundTask()
         cb?(nil)
     }
 
