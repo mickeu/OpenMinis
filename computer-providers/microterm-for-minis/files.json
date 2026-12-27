@@ -1,0 +1,134 @@
+{
+ "manifest": {
+  "schemaVersion": 2,
+  "id": "minis-machine",
+  "label": "minis-machine",
+  "distro": "custom",
+  "variant": "default",
+  "version": "20261226145744-dev",
+  "image": "minis-microterm:latest",
+  "emulator": "tinyarm",
+  "vmArch": "aarch64",
+  "vmMemoryMb": 1024,
+  "vmConsoles": 2,
+  "vmPorts": 4,
+  "updatedAt": 1798297084,
+  "compression": "none",
+  "compressionLevel": 0,
+  "config": {
+   "file": "config",
+   "bytes": 261,
+   "sha256": "5475aef9e88bddcf636714a975f5bf0f858ee86badab98f784e92d229869ff5f"
+  },
+  "kernel": {
+   "file": "bzImage.gz",
+   "uncompressedBytes": 11733504,
+   "compressedBytes": 5206542,
+   "sha256": "70401334bafb59acdcaa30fff1880ac730d4172d83de2bb93434138d1a9766cc",
+   "wireSha256": "70401334bafb59acdcaa30fff1880ac730d4172d83de2bb93434138d1a9766cc"
+  },
+  "rootfs": {
+   "totalBytes": 13320192,
+   "compressedTotalBytes": 13320192,
+   "chunkSizeBytes": 3330048,
+   "targetWireChunkBytes": 25165824,
+   "sha256": "3b7ac318a855e24b36cfc83df4569e1778449a95f9ac67c1a1efbe5c5c2bfa8b",
+   "chunks": [
+    {
+     "index": 0,
+     "offset": 0,
+     "file": "rootfs-000.bin.gz",
+     "uncompressedBytes": 3330048,
+     "compressedBytes": 1637403,
+     "sha256": "168db219fe0fe54a100333478b3007b3940eaa71a1a9c0dcfb4a84a428c2e70d",
+     "wireSha256": "168db219fe0fe54a100333478b3007b3940eaa71a1a9c0dcfb4a84a428c2e70d"
+    },
+    {
+     "index": 1,
+     "offset": 3330048,
+     "file": "rootfs-001.bin.gz",
+     "uncompressedBytes": 3330048,
+     "compressedBytes": 1459395,
+     "sha256": "6e7c560429f73c74a6f3462cfc04ac2f5a39ac65d29dec3bfc544bf574ca636b",
+     "wireSha256": "6e7c560429f73c74a6f3462cfc04ac2f5a39ac65d29dec3bfc544bf574ca636b"
+    },
+    {
+     "index": 2,
+     "offset": 6660096,
+     "file": "rootfs-002.bin.gz",
+     "uncompressedBytes": 3330048,
+     "compressedBytes": 1346440,
+     "sha256": "e067dfa4a21387811c0909f7abd5df0fd31a864460d5c01e576674243a3fe4e1",
+     "wireSha256": "e067dfa4a21387811c0909f7abd5df0fd31a864460d5c01e576674243a3fe4e1"
+    },
+    {
+     "index": 3,
+     "offset": 9990144,
+     "file": "rootfs-003.bin.gz",
+     "uncompressedBytes": 3330048,
+     "compressedBytes": 1210666,
+     "sha256": "e44237a6024fc91eb9074cfe20af63bd3e1dbdba29afc10fad418f3a73da869a",
+     "wireSha256": "e44237a6024fc91eb9074cfe20af63bd3e1dbdba29afc10fad418f3a73da869a"
+    }
+   ]
+  }
+ },
+ "files": {
+  "browser_wasi_shim/index.js": {
+   "sha256": "8611b3e5e1671a855e6079813778477203f2ff833eb189c3362d2baa33f85892",
+   "bytes": 58219
+  },
+  "browser_wasi_shim/wasi_defs.js": {
+   "sha256": "ffe6e0ad0eda480e05e0fec0bf2da0b35b31aaea079448aadabad62afca4db7f",
+   "bytes": 14150
+  },
+  "bzImage.gz": {
+   "sha256": "5a820849f0cc4a44c5f57d088914bcacda70d87b1a7577911c9875e3d5e45646",
+   "bytes": 5206542
+  },
+  "config": {
+   "sha256": "5475aef9e88bddcf636714a975f5bf0f858ee86badab98f784e92d229869ff5f",
+   "bytes": 261
+  },
+  "microterm-cpu-worker.js": {
+   "sha256": "c92da6b2a1e844acfea535d3655f70ce6ca54edb281cf87e87b6a096d2b10b27",
+   "bytes": 8924
+  },
+  "microterm-ext4-template.mtsparse.gz": {
+   "sha256": "7da3e9ad0ef7f9fea1b3fa18ac929ab4b12e24c5c44ab3794ef0f29ab834c0ac",
+   "bytes": 900
+  },
+  "microterm-worker.js": {
+   "sha256": "4f4f3460f84bdb060932a045814420761eb38c5a2c0b14266afd57af51066ef2",
+   "bytes": 90557
+  },
+  "opfs-disk-worker.js": {
+   "sha256": "5622642a81e27f48bd6cb8532268cc479d7cd67619c8091729453862c43a52a4",
+   "bytes": 17734
+  },
+  "rootfs-000.bin.gz": {
+   "sha256": "19e859a826206e2e6557af031fe8a2e0c5f9d1500f838516e78e3339403656c5",
+   "bytes": 1637403
+  },
+  "rootfs-001.bin.gz": {
+   "sha256": "f3d847a986b477415885f61ce72e35e3e5a01ffdbda71fc31a2519d869131675",
+   "bytes": 1459395
+  },
+  "rootfs-002.bin.gz": {
+   "sha256": "4acbd589e73984e4319502adcbc2384083da59a54417b8961174c470f856d182",
+   "bytes": 1346440
+  },
+  "rootfs-003.bin.gz": {
+   "sha256": "7deece5375c30855f0fd65b1a95eec66003e0ebcdab6e46c82d813c2ed9b8688",
+   "bytes": 1210666
+  },
+  "tinyarm-jit.js": {
+   "bytes": 17426,
+   "sha256": "0e2ea52d48fac303a521629e30ca90d0ff9002a19f9bb18a43766b22addee5db"
+  },
+  "tinyarm.wasm": {
+   "sha256": "9ed82625d43569dd13b9fdd995755db41de2350b4429395d990c72c819d4bee6",
+   "bytes": 2939246
+  }
+ }
+}
